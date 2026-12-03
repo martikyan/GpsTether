@@ -103,4 +103,12 @@
     <string name="automation_api_title">Automation &amp; Routines API</string>
     <string name="automation_api_desc">Control GPS Tether from Samsung Modes &amp; Routines (via App Actions / Shortcuts) or MacroDroid, Tasker, and Automate via Broadcast Intents or Deep Links.</string>
     <string name="copied_to_clipboard">Copied to clipboard</string>
+
+    <!-- Background Location -->
+    <string name="bg_location_title">Background Location Access</string>
+    <string name="bg_location_granted">\"Allow all the time\" is enabled for automation and background GPS sharing.</string>
+    <string name="bg_location_needed">Enable \"Allow all the time\" so automation tools (MacroDroid / Routines) can start GPS sharing when the app is closed.</string>
+    <string name="bg_location_needs_fg">Grant foreground location permission first, then enable \"Allow all the time\".</string>
+    <string name="enable_all_the_time">Allow All the Time</string>
+    <string name="open_app_permissions">App Settings</string>
 </resources>

@@ -15,8 +15,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Timer
@@ -49,11 +51,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import android.widget.Toast
+import com.example.BuildConfig
 import com.example.R
 import com.example.automation.TetherAutomationContract
 import com.example.model.TetherConfig
 import com.example.model.TetherMode
 import com.example.model.TetherRuntimeState
+import com.example.ui.PermissionSnapshot
 import com.example.ui.components.NmeaMonitorCard
 import com.example.ui.theme.JetBrainsMonoFontFamily
 
@@ -62,9 +66,13 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 fun SettingsScreen(
     config: TetherConfig,
     runtimeState: TetherRuntimeState,
+    permissions: PermissionSnapshot,
     onWifiSharingToggled: (Boolean) -> Unit,
     onApplyTcpPort: (Int) -> Unit,
     onSelectInterval: (Int) -> Unit,
+    onRequestForegroundLocation: () -> Unit,
+    onRequestBackgroundLocation: () -> Unit,
+    onOpenAppSettings: () -> Unit,
     onClearAutoLaunch: () -> Unit,
     onToggleNmeaMonitor: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -254,6 +262,86 @@ fun SettingsScreen(
             }
         }
 
+        // Background Location ("Allow all the time") Card
+        ElevatedCard(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = if (permissions.hasBackgroundLocation) {
+                            Icons.Rounded.CheckCircle
+                        } else {
+                            Icons.Rounded.MyLocation
+                        },
+                        contentDescription = stringResource(R.string.bg_location_title),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = stringResource(R.string.bg_location_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+
+                Text(
+                    text = when {
+                        permissions.hasBackgroundLocation -> stringResource(R.string.bg_location_granted)
+                        !permissions.hasLocation -> stringResource(R.string.bg_location_needs_fg)
+                        else -> stringResource(R.string.bg_location_needed)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (!permissions.hasBackgroundLocation) {
+                        FilledTonalButton(
+                            onClick = {
+                                if (!permissions.hasLocation) {
+                                    onRequestForegroundLocation()
+                                } else {
+                                    onRequestBackgroundLocation()
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("request_bg_location_button"),
+                        ) {
+                            Text(
+                                text = if (!permissions.hasLocation) {
+                                    stringResource(R.string.grant_permission)
+                                } else {
+                                    stringResource(R.string.enable_all_the_time)
+                                },
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onOpenAppSettings,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("open_app_settings_button"),
+                    ) {
+                        Text(stringResource(R.string.open_app_permissions))
+                    }
+                }
+            }
+        }
+
         // Launch Auto-Resume Card
         ElevatedCard(
             modifier = Modifier.fillMaxWidth(),
@@ -351,6 +439,15 @@ fun SettingsScreen(
 
         // Automation & Routines API Reference Card
         AutomationApiCard()
+
+        Text(
+            text = "${stringResource(R.string.app_name)} v${BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(top = 4.dp),
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
     }

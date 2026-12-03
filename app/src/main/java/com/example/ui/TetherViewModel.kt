@@ -37,6 +37,7 @@ enum class MainTab {
 
 data class PermissionSnapshot(
     val hasLocation: Boolean = false,
+    val hasBackgroundLocation: Boolean = false,
     val hasBluetoothConnect: Boolean = true,
     val hasNotifications: Boolean = true,
 )
@@ -83,6 +84,7 @@ class TetherViewModel(application: Application) : AndroidViewModel(application) 
 
     fun refreshSystemReadiness() {
         val hasLocation = locationSource.hasLocationPermission()
+        val hasBgLocation = locationSource.hasBackgroundLocationPermission()
         val hasBtConnect = BluetoothCompat.hasConnectPermission(context)
         val hasNotifications = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
@@ -101,6 +103,7 @@ class TetherViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 permissions = PermissionSnapshot(
                     hasLocation = hasLocation,
+                    hasBackgroundLocation = hasBgLocation,
                     hasBluetoothConnect = hasBtConnect,
                     hasNotifications = hasNotifications,
                 ),

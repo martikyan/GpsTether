@@ -3,6 +3,7 @@ package com.example
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -111,6 +112,12 @@ fun GpsTetherApp(viewModel: TetherViewModel) {
         viewModel.refreshSystemReadiness()
     }
 
+    val backgroundLocationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.refreshSystemReadiness()
+    }
+
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) {
@@ -172,6 +179,22 @@ fun GpsTetherApp(viewModel: TetherViewModel) {
 
     val openBluetoothSettings = {
         context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+    }
+
+    val openAppSettings = {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+        )
+        context.startActivity(intent)
+    }
+
+    val requestBackgroundLocation = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } else {
+            viewModel.refreshSystemReadiness()
+        }
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -348,9 +371,13 @@ fun GpsTetherApp(viewModel: TetherViewModel) {
                             MainTab.SETTINGS -> SettingsScreen(
                                 config = config,
                                 runtimeState = runtimeState,
+                                permissions = uiExtras.permissions,
                                 onWifiSharingToggled = { viewModel.setWifiSharingEnabled(it) },
                                 onApplyTcpPort = { viewModel.setTcpPort(it) },
                                 onSelectInterval = { viewModel.setIntervalSeconds(it) },
+                                onRequestForegroundLocation = requestLocationPermissions,
+                                onRequestBackgroundLocation = requestBackgroundLocation,
+                                onOpenAppSettings = openAppSettings,
                                 onClearAutoLaunch = { viewModel.clearLastAutoLaunchMode() },
                                 onToggleNmeaMonitor = { viewModel.setShowNmeaMonitor(it) },
                             )
