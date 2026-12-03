@@ -1,0 +1,106 @@
+<resources>
+    <string name="app_name">GPS Tether</string>
+
+    <!-- Navigation tabs -->
+    <string name="tab_sharing">Sharing</string>
+    <string name="tab_receiving">Receiving</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Top bar & service status -->
+    <string name="status_idle">Idle</string>
+    <string name="status_starting">Starting…</string>
+    <string name="status_listening">Listening</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_reconnecting">Reconnecting…</string>
+    <string name="status_error">Attention</string>
+    <string name="stop_session">Stop</string>
+
+    <!-- Sharing screen -->
+    <string name="sharing_header">Share Device GPS</string>
+    <string name="sharing_subtitle">Broadcast NMEA 0183 coordinates without persistent wakelocks</string>
+    <string name="wifi_hotspot_sharing">Wi-Fi Hotspot Sharing</string>
+    <string name="wifi_sharing_desc">Stream NMEA 0183 over TCP on your Wi-Fi or Hotspot</string>
+    <string name="bluetooth_sharing">Bluetooth Sharing</string>
+    <string name="bluetooth_sharing_desc">Host a Bluetooth SPP RFCOMM channel for paired clients</string>
+    <string name="wifi_sharing_disabled_hint">Wi-Fi NMEA sharing is disabled in Settings</string>
+    <string name="enable_and_start">Enable &amp; Start</string>
+    <string name="active_endpoint_format">NMEA IP: %1$s  •  Port: %2$d</string>
+    <string name="connected_clients_format">Connected clients: %1$d</string>
+    <string name="interval_label">Broadcast Interval</string>
+    <string name="waiting_for_gps">Waiting for GPS fix…</string>
+    <string name="location_permission_needed">Location access is required to read and share device GPS coordinates.</string>
+    <string name="grant_permission">Grant</string>
+
+    <!-- Receiving screen -->
+    <string name="receiving_header">Receive Mock GPS</string>
+    <string name="receiving_subtitle">Inject incoming NMEA 0183 fixes into Android Mock Locations</string>
+    <string name="wifi_hotspot_receiver">Wi-Fi Hotspot Receiver</string>
+    <string name="wifi_receiver_desc">Connect to a host device IP and NMEA TCP port</string>
+    <string name="bluetooth_receiver">Bluetooth Receiver</string>
+    <string name="bluetooth_receiver_desc">Receive NMEA stream from a paired Bluetooth sender</string>
+    <string name="host_ip_label">Host IP Address</string>
+    <string name="tcp_port_label">TCP Port</string>
+    <string name="use_hotspot_gateway">Detect Gateway</string>
+    <string name="select_bt_device">Select Paired Device</string>
+    <string name="no_bt_device_selected">No device selected</string>
+    <string name="mock_ready_title">Mock Location Ready</string>
+    <string name="mock_ready_desc">GPS Tether is authorized as your mock location app.</string>
+    <string name="mock_missing_title">Enable Mock Location App</string>
+    <string name="mock_missing_desc">Open Developer Options and choose GPS Tether under "Select mock location app".</string>
+    <string name="open_dev_options">Developer Options</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="start_sharing">Start Sharing</string>
+    <string name="stop_sharing">Stop Sharing</string>
+
+    <!-- Telemetry card -->
+    <string name="telemetry_title">Live NMEA Telemetry</string>
+    <string name="lat_label">Latitude</string>
+    <string name="lon_label">Longitude</string>
+    <string name="alt_label">Altitude</string>
+    <string name="speed_label">Speed</string>
+    <string name="accuracy_label">Accuracy</string>
+    <string name="packets_label">NMEA Frames</string>
+    <string name="last_nmea_label">Latest Sentence</string>
+
+    <!-- Settings screen -->
+    <string name="settings_header">Configuration</string>
+    <string name="enable_nmea_wifi_sharing">Enable NMEA Wi-Fi Sharing</string>
+    <string name="enable_nmea_wifi_sharing_desc">Allow TCP server listening on local Wi-Fi or Hotspot</string>
+    <string name="nmea_tcp_port">NMEA Sharing TCP Port</string>
+    <string name="sharing_interval_title">Location Sharing Interval</string>
+    <string name="sharing_interval_desc">Polls GPS at this exact cadence without persistent CPU wakelocks</string>
+    <string name="custom_interval_seconds">Custom interval (sec)</string>
+    <string name="launch_resume_title">Launch Auto-Resume</string>
+    <string name="launch_resume_desc">When launched, the app automatically continues the last active Sharing or Receiving configuration.</string>
+    <string name="last_saved_mode_format">Last saved: %1$s</string>
+    <string name="clear_auto_launch">Reset to Idle on Launch</string>
+    <string name="nmea_monitor_title">Raw NMEA Stream Monitor</string>
+    <string name="nmea_monitor_empty">Start sharing or receiving to inspect live NMEA 0183 sentences.</string>
+    <string name="bluetooth_permission_needed">Bluetooth permission is required for Bluetooth SPP tethering.</string>
+    <string name="paired_devices_title">Paired Bluetooth Devices</string>
+    <string name="no_paired_devices">No paired devices found. Pair the host device in Android Bluetooth Settings first.</string>
+    <string name="open_bt_settings">Bluetooth Settings</string>
+    <string name="close">Close</string>
+    <string name="apply">Apply</string>
+
+    <!-- Notification -->
+    <string name="notif_channel_name">GPS Tether Service</string>
+    <string name="notif_channel_desc">Shows active GPS sharing or mock receiving status</string>
+
+    <!-- App Shortcuts (Samsung Modes & Routines / Launcher) -->
+    <string name="shortcut_start_wifi_sharing">Wi-Fi Share</string>
+    <string name="shortcut_start_wifi_sharing_long">Start Wi-Fi GPS Sharing</string>
+    <string name="shortcut_start_bt_sharing">BT Share</string>
+    <string name="shortcut_start_bt_sharing_long">Start Bluetooth GPS Sharing</string>
+    <string name="shortcut_start_wifi_receiving">Wi-Fi Receive</string>
+    <string name="shortcut_start_wifi_receiving_long">Start Wi-Fi Mock Receiving</string>
+    <string name="shortcut_stop_tether">Stop Tether</string>
+    <string name="shortcut_stop_tether_long">Stop GPS Tether</string>
+
+    <!-- Automation API section -->
+    <string name="automation_api_title">Automation &amp; Routines API</string>
+    <string name="automation_api_desc">Control GPS Tether from Samsung Modes &amp; Routines (via App Actions / Shortcuts) or MacroDroid, Tasker, and Automate via Broadcast Intents or Deep Links.</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
+</resources>

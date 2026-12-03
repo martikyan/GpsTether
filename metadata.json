@@ -1,0 +1,6 @@
+{
+  "name": "GPS Tether",
+  "description": "Share and receive live GPS coordinates over Wi-Fi TCP and Bluetooth SPP using NMEA 0183 and Android Mock Locations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

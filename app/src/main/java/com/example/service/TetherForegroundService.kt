@@ -1,0 +1,520 @@
+package com.example.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.example.MainActivity
+import com.example.R
+import com.example.data.TetherPreferencesRepository
+import com.example.location.IntervalLocationSource
+import com.example.location.MockLocationInjector
+import com.example.model.ConnectionState
+import com.example.model.MockLocationStatus
+import com.example.model.TetherConfig
+import com.example.model.TetherMode
+import com.example.model.TransportType
+import com.example.network.NetworkUtils
+import com.example.nmea.NmeaCodec
+import com.example.nmea.NmeaStreamAssembler
+import com.example.transport.NmeaBluetoothClient
+import com.example.transport.NmeaBluetoothServer
+import com.example.transport.NmeaClientTransport
+import com.example.transport.NmeaHostTransport
+import com.example.transport.NmeaTcpClient
+import com.example.transport.NmeaTcpServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+class TetherForegroundService : Service() {
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private lateinit var prefsRepo: TetherPreferencesRepository
+    private lateinit var locationSource: IntervalLocationSource
+    private lateinit var mockInjector: MockLocationInjector
+    private val nmeaAssembler = NmeaStreamAssembler()
+
+    private var hostTransport: NmeaHostTransport? = null
+    private var clientTransport: NmeaClientTransport? = null
+    private var locationJob: Job? = null
+    private var lastNotificationUpdateMs = 0L
+
+    private var currentMode: TetherMode = TetherMode.NONE
+    private var currentTransport: TransportType = TransportType.WIFI
+
+    override fun onCreate() {
+        super.onCreate()
+        prefsRepo = TetherPreferencesRepository(applicationContext)
+        locationSource = IntervalLocationSource(applicationContext)
+        mockInjector = MockLocationInjector(applicationContext)
+        createNotificationChannelIfNeeded()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopAllSessions()
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_UPDATE_INTERVAL -> {
+                val newInterval = intent.getIntExtra(EXTRA_INTERVAL_SECONDS, TetherConfig.DEFAULT_INTERVAL_SECONDS)
+                if (currentMode == TetherMode.SHARING) {
+                    TetherRuntimeRepository.update { it.copy(intervalSeconds = newInterval) }
+                    restartLocationPolling(newInterval)
+                }
+                return START_STICKY
+            }
+            ACTION_START -> {
+                val modeName = intent.getStringExtra(EXTRA_MODE) ?: TetherMode.NONE.name
+                val transportName = intent.getStringExtra(EXTRA_TRANSPORT) ?: TransportType.WIFI.name
+                val mode = runCatching { TetherMode.valueOf(modeName) }.getOrDefault(TetherMode.NONE)
+                val transport = runCatching { TransportType.valueOf(transportName) }.getOrDefault(TransportType.WIFI)
+                if (mode == TetherMode.NONE) {
+                    stopAllSessions()
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                startSession(mode, transport)
+                return START_STICKY
+            }
+            else -> {
+                // If restarted by the system with null intent while sticky, resume from DataStore config
+                serviceScope.launch {
+                    val config = prefsRepo.getCurrentConfig()
+                    if (config.lastMode != TetherMode.NONE) {
+                        startSession(config.lastMode, config.lastTransport)
+                    } else {
+                        stopSelf()
+                    }
+                }
+                return START_STICKY
+            }
+        }
+    }
+
+    private fun startSession(mode: TetherMode, transport: TransportType) {
+        stopAllSessions(resetState = false)
+
+        currentMode = mode
+        currentTransport = transport
+
+        val fgsType = computeForegroundServiceType(mode)
+        ServiceCompat.startForeground(
+            this,
+            NOTIFICATION_ID,
+            buildNotification(
+                title = if (mode == TetherMode.SHARING) "GPS Sharing Active" else "GPS Receiving Active",
+                text = "Starting ${transportLabel(transport)} session…",
+            ),
+            fgsType,
+        )
+
+        serviceScope.launch {
+            val config = prefsRepo.getCurrentConfig()
+            when (mode) {
+                TetherMode.SHARING -> startSharing(transport, config)
+                TetherMode.RECEIVING -> startReceiving(transport, config)
+                TetherMode.NONE -> stopSelf()
+            }
+        }
+    }
+
+    private fun startSharing(transport: TransportType, config: TetherConfig) {
+        if (!locationSource.hasLocationPermission()) {
+            reportError("Location permission is required to share GPS.")
+            return
+        }
+
+        val localIp = NetworkUtils.getLocalIpAddress()
+        TetherRuntimeRepository.update {
+            it.copy(
+                activeMode = TetherMode.SHARING,
+                activeTransport = transport,
+                connectionState = ConnectionState.STARTING,
+                localIpAddress = localIp,
+                activePort = config.tcpPort,
+                intervalSeconds = config.intervalSeconds,
+                connectedClientsCount = 0,
+                packetsTransferred = 0L,
+                errorMessage = null,
+            )
+        }
+
+        hostTransport = when (transport) {
+            TransportType.WIFI -> NmeaTcpServer(
+                port = config.tcpPort,
+                scope = serviceScope,
+                onListening = {
+                    val refreshedIp = NetworkUtils.getLocalIpAddress()
+                    TetherRuntimeRepository.update {
+                        it.copy(
+                            connectionState = ConnectionState.LISTENING,
+                            localIpAddress = refreshedIp,
+                            errorMessage = null,
+                        )
+                    }
+                    updateNotificationNow(
+                        "Sharing via Wi-Fi TCP",
+                        "$refreshedIp:${config.tcpPort} • Every ${config.intervalSeconds}s",
+                    )
+                },
+                onClientCountChanged = { count ->
+                    TetherRuntimeRepository.update {
+                        it.copy(
+                            connectedClientsCount = count,
+                            connectionState = if (count > 0) ConnectionState.CONNECTED else ConnectionState.LISTENING,
+                        )
+                    }
+                },
+                onError = { msg -> reportError(msg) },
+            )
+            TransportType.BLUETOOTH -> NmeaBluetoothServer(
+                context = applicationContext,
+                scope = serviceScope,
+                onListening = {
+                    TetherRuntimeRepository.update {
+                        it.copy(
+                            connectionState = ConnectionState.LISTENING,
+                            errorMessage = null,
+                        )
+                    }
+                    updateNotificationNow(
+                        "Sharing via Bluetooth SPP",
+                        "Listening for paired clients • Every ${config.intervalSeconds}s",
+                    )
+                },
+                onClientCountChanged = { count ->
+                    TetherRuntimeRepository.update {
+                        it.copy(
+                            connectedClientsCount = count,
+                            connectionState = if (count > 0) ConnectionState.CONNECTED else ConnectionState.LISTENING,
+                        )
+                    }
+                },
+                onError = { msg -> reportError(msg) },
+            )
+        }
+
+        hostTransport?.start()
+        restartLocationPolling(config.intervalSeconds)
+    }
+
+    private fun restartLocationPolling(intervalSeconds: Int) {
+        locationJob?.cancel()
+        locationJob = serviceScope.launch {
+            locationSource.locationUpdates(intervalSeconds)
+                .catch { throwable ->
+                    reportError(throwable.message ?: "Unable to read GPS location")
+                }
+                .collect { fix ->
+                    val sentences = NmeaCodec.formatBundle(fix)
+                    hostTransport?.broadcastLines(sentences)
+                    TetherRuntimeRepository.update { state ->
+                        val refreshedIp = if (state.activeTransport == TransportType.WIFI && state.localIpAddress == "0.0.0.0") {
+                            NetworkUtils.getLocalIpAddress()
+                        } else {
+                            state.localIpAddress
+                        }
+                        state.copy(
+                            localIpAddress = refreshedIp,
+                            currentFix = fix,
+                            packetsTransferred = state.packetsTransferred + sentences.size,
+                            recentNmeaLines = (sentences.asReversed() + state.recentNmeaLines).take(30),
+                        )
+                    }
+                    maybeUpdateNotification(
+                        title = "Sharing GPS (${transportLabel(currentTransport)})",
+                        text = String.format(
+                            Locale.US,
+                            "%.5f, %.5f • %d client(s) • %ds",
+                            fix.latitude,
+                            fix.longitude,
+                            TetherRuntimeRepository.state.value.connectedClientsCount,
+                            intervalSeconds,
+                        ),
+                    )
+                }
+        }
+    }
+
+    private fun startReceiving(transport: TransportType, config: TetherConfig) {
+        val mockStatus = mockInjector.checkMockLocationStatus()
+        TetherRuntimeRepository.update {
+            it.copy(
+                activeMode = TetherMode.RECEIVING,
+                activeTransport = transport,
+                connectionState = ConnectionState.CONNECTING,
+                activePort = config.tcpPort,
+                packetsTransferred = 0L,
+                mockLocationStatus = mockStatus,
+                errorMessage = null,
+            )
+        }
+
+        if (mockStatus != MockLocationStatus.READY) {
+            reportError("Select GPS Tether as Mock Location App in Developer Options first.")
+            return
+        }
+
+        val enableResult = mockInjector.enableMockProvider()
+        if (enableResult.isFailure) {
+            TetherRuntimeRepository.update { it.copy(mockLocationStatus = MockLocationStatus.NOT_SELECTED) }
+            reportError("Mock location permission denied. Select GPS Tether in Developer Options.")
+            return
+        }
+
+        val onLine: (String) -> Unit = { rawLine ->
+            TetherRuntimeRepository.appendNmeaLine(rawLine)
+            val parsedFix = nmeaAssembler.processSentence(rawLine)
+            if (parsedFix != null) {
+                val injectResult = mockInjector.injectLocation(parsedFix)
+                if (injectResult.isSuccess) {
+                    TetherRuntimeRepository.update { state ->
+                        state.copy(
+                            currentFix = parsedFix,
+                            packetsTransferred = state.packetsTransferred + 1,
+                            mockLocationStatus = MockLocationStatus.READY,
+                        )
+                    }
+                    maybeUpdateNotification(
+                        title = "Mock GPS Active (${transportLabel(transport)})",
+                        text = String.format(Locale.US, "%.5f, %.5f", parsedFix.latitude, parsedFix.longitude),
+                    )
+                } else {
+                    TetherRuntimeRepository.update { it.copy(mockLocationStatus = MockLocationStatus.NOT_SELECTED) }
+                    reportError("Mock location access revoked in Developer Options.")
+                }
+            } else {
+                TetherRuntimeRepository.update { state ->
+                    state.copy(packetsTransferred = state.packetsTransferred + 1)
+                }
+            }
+        }
+
+        clientTransport = when (transport) {
+            TransportType.WIFI -> NmeaTcpClient(
+                host = config.targetHostIp,
+                port = config.tcpPort,
+                scope = serviceScope,
+                onConnecting = {
+                    TetherRuntimeRepository.update {
+                        it.copy(connectionState = ConnectionState.CONNECTING, remoteEndpointLabel = "${config.targetHostIp}:${config.tcpPort}", errorMessage = null)
+                    }
+                },
+                onConnected = { endpoint ->
+                    TetherRuntimeRepository.update {
+                        it.copy(connectionState = ConnectionState.CONNECTED, remoteEndpointLabel = endpoint, errorMessage = null)
+                    }
+                    updateNotificationNow("Receiving Mock GPS (Wi-Fi)", "Connected to $endpoint")
+                },
+                onReconnecting = { msg ->
+                    TetherRuntimeRepository.update {
+                        it.copy(connectionState = ConnectionState.RECONNECTING, errorMessage = msg)
+                    }
+                    maybeUpdateNotification("Reconnecting Mock GPS", msg)
+                },
+                onLineReceived = onLine,
+                onFatalError = { msg -> reportError(msg) },
+            )
+            TransportType.BLUETOOTH -> NmeaBluetoothClient(
+                context = applicationContext,
+                address = config.targetBtAddress,
+                deviceName = config.targetBtName,
+                scope = serviceScope,
+                onConnecting = {
+                    TetherRuntimeRepository.update {
+                        it.copy(
+                            connectionState = ConnectionState.CONNECTING,
+                            remoteEndpointLabel = config.targetBtName.ifBlank { config.targetBtAddress },
+                            errorMessage = null,
+                        )
+                    }
+                },
+                onConnected = { endpoint ->
+                    TetherRuntimeRepository.update {
+                        it.copy(connectionState = ConnectionState.CONNECTED, remoteEndpointLabel = endpoint, errorMessage = null)
+                    }
+                    updateNotificationNow("Receiving Mock GPS (Bluetooth)", "Connected to $endpoint")
+                },
+                onReconnecting = { msg ->
+                    TetherRuntimeRepository.update {
+                        it.copy(connectionState = ConnectionState.RECONNECTING, errorMessage = msg)
+                    }
+                    maybeUpdateNotification("Reconnecting Bluetooth GPS", msg)
+                },
+                onLineReceived = onLine,
+                onFatalError = { msg -> reportError(msg) },
+            )
+        }
+
+        clientTransport?.start()
+    }
+
+    private fun reportError(message: String) {
+        TetherRuntimeRepository.update {
+            it.copy(
+                connectionState = ConnectionState.ERROR,
+                errorMessage = message,
+            )
+        }
+        updateNotificationNow("GPS Tether Attention", message)
+    }
+
+    private fun stopAllSessions(resetState: Boolean = true) {
+        locationJob?.cancel()
+        locationJob = null
+        hostTransport?.stop()
+        hostTransport = null
+        clientTransport?.stop()
+        clientTransport = null
+        mockInjector.disableMockProvider()
+        currentMode = TetherMode.NONE
+        if (resetState) {
+            TetherRuntimeRepository.resetToIdle()
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
+    }
+
+    override fun onDestroy() {
+        stopAllSessions(resetState = true)
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun computeForegroundServiceType(mode: TetherMode): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            when (mode) {
+                TetherMode.SHARING -> {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                }
+                TetherMode.RECEIVING -> ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                TetherMode.NONE -> 0
+            }
+        } else {
+            0
+        }
+    }
+
+    private fun createNotificationChannelIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.notif_channel_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = getString(R.string.notif_channel_desc)
+                setShowBadge(false)
+            }
+            nm.createNotificationChannel(channel)
+        }
+    }
+
+    private fun maybeUpdateNotification(title: String, text: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastNotificationUpdateMs >= 2000L) {
+            updateNotificationNow(title, text)
+        }
+    }
+
+    private fun updateNotificationNow(title: String, text: String) {
+        lastNotificationUpdateMs = System.currentTimeMillis()
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIFICATION_ID, buildNotification(title, text))
+    }
+
+    private fun buildNotification(title: String, text: String): Notification {
+        val openAppIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPending = PendingIntent.getActivity(
+            this,
+            0,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val stopIntent = Intent(this, TetherForegroundService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPending = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_gps_tether)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(openPending)
+            .addAction(0, getString(R.string.stop_session), stopPending)
+            .build()
+    }
+
+    private fun transportLabel(transport: TransportType): String = when (transport) {
+        TransportType.WIFI -> "Wi-Fi"
+        TransportType.BLUETOOTH -> "Bluetooth"
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "gps_tether_channel"
+        private const val NOTIFICATION_ID = 10110
+
+        const val ACTION_START = "com.example.action.START_TETHER"
+        const val ACTION_STOP = "com.example.action.STOP_TETHER"
+        const val ACTION_UPDATE_INTERVAL = "com.example.action.UPDATE_INTERVAL"
+
+        const val EXTRA_MODE = "extra_mode"
+        const val EXTRA_TRANSPORT = "extra_transport"
+        const val EXTRA_INTERVAL_SECONDS = "extra_interval_seconds"
+
+        fun start(context: Context, mode: TetherMode, transport: TransportType) {
+            val intent = Intent(context, TetherForegroundService::class.java).apply {
+                action = ACTION_START
+                putExtra(EXTRA_MODE, mode.name)
+                putExtra(EXTRA_TRANSPORT, transport.name)
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, TetherForegroundService::class.java).apply {
+                action = ACTION_STOP
+            }
+            context.startService(intent)
+        }
+
+        fun updateInterval(context: Context, intervalSeconds: Int) {
+            val intent = Intent(context, TetherForegroundService::class.java).apply {
+                action = ACTION_UPDATE_INTERVAL
+                putExtra(EXTRA_INTERVAL_SECONDS, intervalSeconds)
+            }
+            context.startService(intent)
+        }
+    }
+}
