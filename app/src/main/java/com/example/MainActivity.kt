@@ -331,7 +331,7 @@ fun GpsTetherApp(viewModel: TetherViewModel) {
                                         viewModel.startSharing(TransportType.BLUETOOTH)
                                     }
                                 },
-                                onSelectInterval = { viewModel.setIntervalSeconds(it) },
+                                onSelectInterval = { viewModel.setIntervalMillis(it) },
                             )
 
                             MainTab.RECEIVING -> ReceivingScreen(
@@ -374,7 +374,7 @@ fun GpsTetherApp(viewModel: TetherViewModel) {
                                 permissions = uiExtras.permissions,
                                 onWifiSharingToggled = { viewModel.setWifiSharingEnabled(it) },
                                 onApplyTcpPort = { viewModel.setTcpPort(it) },
-                                onSelectInterval = { viewModel.setIntervalSeconds(it) },
+                                onSelectInterval = { viewModel.setIntervalMillis(it) },
                                 onRequestForegroundLocation = requestLocationPermissions,
                                 onRequestBackgroundLocation = requestBackgroundLocation,
                                 onOpenAppSettings = openAppSettings,

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.TetherConfig
@@ -28,6 +29,7 @@ class TetherPreferencesRepository(private val context: Context) {
         val WIFI_SHARING_ENABLED = booleanPreferencesKey("wifi_sharing_enabled")
         val TCP_PORT = intPreferencesKey("tcp_port")
         val INTERVAL_SECONDS = intPreferencesKey("interval_seconds")
+        val INTERVAL_MILLIS = longPreferencesKey("interval_millis")
         val TARGET_HOST_IP = stringPreferencesKey("target_host_ip")
         val TARGET_BT_ADDRESS = stringPreferencesKey("target_bt_address")
         val TARGET_BT_NAME = stringPreferencesKey("target_bt_name")
@@ -52,7 +54,11 @@ class TetherPreferencesRepository(private val context: Context) {
                 }.getOrDefault(TransportType.WIFI),
                 wifiSharingEnabled = prefs[Keys.WIFI_SHARING_ENABLED] ?: true,
                 tcpPort = (prefs[Keys.TCP_PORT] ?: TetherConfig.DEFAULT_TCP_PORT).coerceIn(1024, 65535),
-                intervalSeconds = (prefs[Keys.INTERVAL_SECONDS] ?: TetherConfig.DEFAULT_INTERVAL_SECONDS).coerceIn(1, 3600),
+                intervalMillis = (
+                    prefs[Keys.INTERVAL_MILLIS]
+                        ?: prefs[Keys.INTERVAL_SECONDS]?.let { it * 1000L }
+                        ?: TetherConfig.DEFAULT_INTERVAL_MILLIS
+                    ).coerceIn(TetherConfig.MIN_INTERVAL_MILLIS, TetherConfig.MAX_INTERVAL_MILLIS),
                 targetHostIp = prefs[Keys.TARGET_HOST_IP] ?: TetherConfig.DEFAULT_HOST_IP,
                 targetBtAddress = prefs[Keys.TARGET_BT_ADDRESS] ?: "",
                 targetBtName = prefs[Keys.TARGET_BT_NAME] ?: "",
@@ -87,9 +93,12 @@ class TetherPreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun setIntervalSeconds(seconds: Int) {
+    suspend fun setIntervalMillis(millis: Long) {
         context.tetherDataStore.edit { prefs ->
-            prefs[Keys.INTERVAL_SECONDS] = seconds.coerceIn(1, 3600)
+            prefs[Keys.INTERVAL_MILLIS] = millis.coerceIn(
+                TetherConfig.MIN_INTERVAL_MILLIS,
+                TetherConfig.MAX_INTERVAL_MILLIS,
+            )
         }
     }
 

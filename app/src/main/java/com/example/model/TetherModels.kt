@@ -49,7 +49,7 @@ data class TetherConfig(
     val lastTransport: TransportType = TransportType.WIFI,
     val wifiSharingEnabled: Boolean = true,
     val tcpPort: Int = DEFAULT_TCP_PORT,
-    val intervalSeconds: Int = DEFAULT_INTERVAL_SECONDS,
+    val intervalMillis: Long = DEFAULT_INTERVAL_MILLIS,
     val targetHostIp: String = DEFAULT_HOST_IP,
     val targetBtAddress: String = "",
     val targetBtName: String = "",
@@ -57,9 +57,21 @@ data class TetherConfig(
 ) {
     companion object {
         const val DEFAULT_TCP_PORT = 10110
-        const val DEFAULT_INTERVAL_SECONDS = 1
+        const val DEFAULT_INTERVAL_MILLIS = 1000L
+        const val MIN_INTERVAL_MILLIS = 500L
+        const val MAX_INTERVAL_MILLIS = 3_600_000L
         const val DEFAULT_HOST_IP = "192.168.43.1"
-        val INTERVAL_PRESETS = listOf(1, 2, 5, 10, 30, 60)
+        val INTERVAL_PRESETS_MS = listOf(500L, 1000L, 2000L, 5000L)
+
+        fun formatIntervalSeconds(intervalMillis: Long): String {
+            return if (intervalMillis % 1000L == 0L) {
+                (intervalMillis / 1000L).toString()
+            } else {
+                String.format(java.util.Locale.US, "%.2f", intervalMillis / 1000.0)
+                    .trimEnd('0')
+                    .trimEnd('.')
+            }
+        }
     }
 }
 
@@ -69,7 +81,7 @@ data class TetherRuntimeState(
     val connectionState: ConnectionState = ConnectionState.IDLE,
     val localIpAddress: String = "0.0.0.0",
     val activePort: Int = TetherConfig.DEFAULT_TCP_PORT,
-    val intervalSeconds: Int = TetherConfig.DEFAULT_INTERVAL_SECONDS,
+    val intervalMillis: Long = TetherConfig.DEFAULT_INTERVAL_MILLIS,
     val connectedClientsCount: Int = 0,
     val remoteEndpointLabel: String = "",
     val currentFix: GpsFix? = null,

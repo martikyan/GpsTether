@@ -213,10 +213,13 @@ class TetherViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun setIntervalSeconds(seconds: Int) {
-        val clamped = seconds.coerceIn(1, 3600)
+    fun setIntervalMillis(millis: Long) {
+        val clamped = millis.coerceIn(
+            TetherConfig.MIN_INTERVAL_MILLIS,
+            TetherConfig.MAX_INTERVAL_MILLIS,
+        )
         viewModelScope.launch {
-            prefsRepo.setIntervalSeconds(clamped)
+            prefsRepo.setIntervalMillis(clamped)
             if (runtimeState.value.activeMode == TetherMode.SHARING) {
                 TetherForegroundService.updateInterval(context, clamped)
             }

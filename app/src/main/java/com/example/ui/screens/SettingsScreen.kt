@@ -69,7 +69,7 @@ fun SettingsScreen(
     permissions: PermissionSnapshot,
     onWifiSharingToggled: (Boolean) -> Unit,
     onApplyTcpPort: (Int) -> Unit,
-    onSelectInterval: (Int) -> Unit,
+    onSelectInterval: (Long) -> Unit,
     onRequestForegroundLocation: () -> Unit,
     onRequestBackgroundLocation: () -> Unit,
     onOpenAppSettings: () -> Unit,
@@ -78,19 +78,23 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     var portText by remember(config.tcpPort) { mutableStateOf(config.tcpPort.toString()) }
-    var customIntervalText by remember(config.intervalSeconds) { mutableStateOf(config.intervalSeconds.toString()) }
+    var customIntervalText by remember(config.intervalMillis) {
+        mutableStateOf(TetherConfig.formatIntervalSeconds(config.intervalMillis))
+    }
 
     LaunchedEffect(config.tcpPort) {
         portText = config.tcpPort.toString()
     }
-    LaunchedEffect(config.intervalSeconds) {
-        customIntervalText = config.intervalSeconds.toString()
+    LaunchedEffect(config.intervalMillis) {
+        customIntervalText = TetherConfig.formatIntervalSeconds(config.intervalMillis)
     }
 
     val parsedPort = portText.toIntOrNull()
     val isPortValid = parsedPort != null && parsedPort in 1024..65535
-    val parsedInterval = customIntervalText.toIntOrNull()
-    val isIntervalValid = parsedInterval != null && parsedInterval in 1..3600
+    val parsedIntervalSec = customIntervalText.toDoubleOrNull()
+    val parsedIntervalMs = parsedIntervalSec?.let { Math.round(it * 1000.0) }
+    val isIntervalValid = parsedIntervalMs != null &&
+        parsedIntervalMs in TetherConfig.MIN_INTERVAL_MILLIS..TetherConfig.MAX_INTERVAL_MILLIS
 
     Column(
         modifier = modifier
@@ -222,11 +226,11 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    TetherConfig.INTERVAL_PRESETS.forEach { sec ->
+                    TetherConfig.INTERVAL_PRESETS_MS.forEach { ms ->
                         FilterChip(
-                            selected = config.intervalSeconds == sec,
-                            onClick = { onSelectInterval(sec) },
-                            label = { Text("${sec}s") },
+                            selected = config.intervalMillis == ms,
+                            onClick = { onSelectInterval(ms) },
+                            label = { Text("${TetherConfig.formatIntervalSeconds(ms)}s") },
                         )
                     }
                 }
@@ -238,19 +242,27 @@ fun SettingsScreen(
                 ) {
                     OutlinedTextField(
                         value = customIntervalText,
-                        onValueChange = { customIntervalText = it.filter { ch -> ch.isDigit() }.take(4) },
+                        onValueChange = { input ->
+                            val filtered = input.filter { it.isDigit() || it == '.' }
+                            if (filtered.count { it == '.' } <= 1 && filtered.length <= 6) {
+                                customIntervalText = filtered
+                            }
+                        },
                         label = { Text(stringResource(R.string.custom_interval_seconds)) },
                         singleLine = true,
                         isError = !isIntervalValid,
+                        supportingText = {
+                            Text(if (isIntervalValid) "Min 0.5s – Max 3600s" else "Enter 0.5 – 3600")
+                        },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMonoFontFamily),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("custom_interval_input"),
                     )
                     FilledTonalButton(
-                        onClick = { parsedInterval?.let(onSelectInterval) },
-                        enabled = isIntervalValid && parsedInterval != config.intervalSeconds,
+                        onClick = { parsedIntervalMs?.let(onSelectInterval) },
+                        enabled = isIntervalValid && parsedIntervalMs != config.intervalMillis,
                         modifier = Modifier
                             .padding(top = 8.dp)
                             .height(48.dp)

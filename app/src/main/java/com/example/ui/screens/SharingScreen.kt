@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -58,7 +59,7 @@ fun SharingScreen(
     onRequestEnableBluetooth: () -> Unit,
     onToggleWifiSharing: () -> Unit,
     onToggleBluetoothSharing: () -> Unit,
-    onSelectInterval: (Int) -> Unit,
+    onSelectInterval: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isSharingWifi = runtimeState.activeMode == TetherMode.SHARING &&
@@ -112,16 +113,17 @@ fun SharingScreen(
         }
 
         // Wi-Fi Hotspot Sharing Card
+        val activeWifiCardColor = lerp(
+            MaterialTheme.colorScheme.surfaceContainer,
+            MaterialTheme.colorScheme.primaryContainer,
+            0.35f,
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = if (isSharingWifi) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                },
+                containerColor = if (isSharingWifi) activeWifiCardColor else MaterialTheme.colorScheme.surfaceContainer,
             ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (isSharingWifi) 0.dp else 1.dp),
             border = if (isSharingWifi) {
                 BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
             } else {
@@ -221,16 +223,17 @@ fun SharingScreen(
         }
 
         // Bluetooth Sharing Card
+        val activeBtCardColor = lerp(
+            MaterialTheme.colorScheme.surfaceContainer,
+            MaterialTheme.colorScheme.secondaryContainer,
+            0.40f,
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = if (isSharingBt) {
-                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                },
+                containerColor = if (isSharingBt) activeBtCardColor else MaterialTheme.colorScheme.surfaceContainer,
             ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (isSharingBt) 0.dp else 1.dp),
             border = if (isSharingBt) {
                 BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary)
             } else {
@@ -324,7 +327,7 @@ fun SharingScreen(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = "${stringResource(R.string.interval_label)}: ${config.intervalSeconds}s",
+                        text = "${stringResource(R.string.interval_label)}: ${TetherConfig.formatIntervalSeconds(config.intervalMillis)}s",
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }
@@ -332,12 +335,13 @@ fun SharingScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    TetherConfig.INTERVAL_PRESETS.forEach { sec ->
+                    TetherConfig.INTERVAL_PRESETS_MS.forEach { ms ->
+                        val secLabel = TetherConfig.formatIntervalSeconds(ms)
                         FilterChip(
-                            selected = config.intervalSeconds == sec,
-                            onClick = { onSelectInterval(sec) },
-                            label = { Text("${sec}s") },
-                            modifier = Modifier.testTag("interval_chip_${sec}"),
+                            selected = config.intervalMillis == ms,
+                            onClick = { onSelectInterval(ms) },
+                            label = { Text("${secLabel}s") },
+                            modifier = Modifier.testTag("interval_chip_${ms}"),
                         )
                     }
                 }

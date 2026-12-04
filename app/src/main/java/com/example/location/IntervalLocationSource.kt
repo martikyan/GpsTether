@@ -60,13 +60,13 @@ class IntervalLocationSource(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    fun locationUpdates(intervalSeconds: Int): Flow<GpsFix> = callbackFlow {
+    fun locationUpdates(intervalMillis: Long): Flow<GpsFix> = callbackFlow {
         if (!hasLocationPermission()) {
             close(SecurityException("Location permission not granted"))
             return@callbackFlow
         }
 
-        val intervalMs = (intervalSeconds.coerceAtLeast(1) * 1000L)
+        val intervalMs = intervalMillis.coerceAtLeast(500L)
         val useFused = isGooglePlayServicesAvailable()
 
         if (useFused) {

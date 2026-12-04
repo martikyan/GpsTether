@@ -74,10 +74,10 @@ class TetherForegroundService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_UPDATE_INTERVAL -> {
-                val newInterval = intent.getIntExtra(EXTRA_INTERVAL_SECONDS, TetherConfig.DEFAULT_INTERVAL_SECONDS)
+                val newIntervalMs = intent.getLongExtra(EXTRA_INTERVAL_MILLIS, TetherConfig.DEFAULT_INTERVAL_MILLIS)
                 if (currentMode == TetherMode.SHARING) {
-                    TetherRuntimeRepository.update { it.copy(intervalSeconds = newInterval) }
-                    restartLocationPolling(newInterval)
+                    TetherRuntimeRepository.update { it.copy(intervalMillis = newIntervalMs) }
+                    restartLocationPolling(newIntervalMs)
                 }
                 return START_STICKY
             }
@@ -143,6 +143,7 @@ class TetherForegroundService : Service() {
         }
 
         val localIp = NetworkUtils.getLocalIpAddress()
+        val intervalLabel = TetherConfig.formatIntervalSeconds(config.intervalMillis)
         TetherRuntimeRepository.update {
             it.copy(
                 activeMode = TetherMode.SHARING,
@@ -150,7 +151,7 @@ class TetherForegroundService : Service() {
                 connectionState = ConnectionState.STARTING,
                 localIpAddress = localIp,
                 activePort = config.tcpPort,
-                intervalSeconds = config.intervalSeconds,
+                intervalMillis = config.intervalMillis,
                 connectedClientsCount = 0,
                 packetsTransferred = 0L,
                 errorMessage = null,
@@ -172,7 +173,7 @@ class TetherForegroundService : Service() {
                     }
                     updateNotificationNow(
                         "Sharing via Wi-Fi TCP",
-                        "$refreshedIp:${config.tcpPort} • Every ${config.intervalSeconds}s",
+                        "$refreshedIp:${config.tcpPort} • Every ${intervalLabel}s",
                     )
                 },
                 onClientCountChanged = { count ->
@@ -197,7 +198,7 @@ class TetherForegroundService : Service() {
                     }
                     updateNotificationNow(
                         "Sharing via Bluetooth SPP",
-                        "Listening for paired clients • Every ${config.intervalSeconds}s",
+                        "Listening for paired clients • Every ${intervalLabel}s",
                     )
                 },
                 onClientCountChanged = { count ->
@@ -213,13 +214,14 @@ class TetherForegroundService : Service() {
         }
 
         hostTransport?.start()
-        restartLocationPolling(config.intervalSeconds)
+        restartLocationPolling(config.intervalMillis)
     }
 
-    private fun restartLocationPolling(intervalSeconds: Int) {
+    private fun restartLocationPolling(intervalMillis: Long) {
         locationJob?.cancel()
+        val intervalLabel = TetherConfig.formatIntervalSeconds(intervalMillis)
         locationJob = serviceScope.launch {
-            locationSource.locationUpdates(intervalSeconds)
+            locationSource.locationUpdates(intervalMillis)
                 .catch { throwable ->
                     reportError(throwable.message ?: "Unable to read GPS location")
                 }
@@ -243,11 +245,11 @@ class TetherForegroundService : Service() {
                         title = "Sharing GPS (${transportLabel(currentTransport)})",
                         text = String.format(
                             Locale.US,
-                            "%.5f, %.5f • %d client(s) • %ds",
+                            "%.5f, %.5f • %d client(s) • %ss",
                             fix.latitude,
                             fix.longitude,
                             TetherRuntimeRepository.state.value.connectedClientsCount,
-                            intervalSeconds,
+                            intervalLabel,
                         ),
                     )
                 }
@@ -491,7 +493,7 @@ class TetherForegroundService : Service() {
 
         const val EXTRA_MODE = "extra_mode"
         const val EXTRA_TRANSPORT = "extra_transport"
-        const val EXTRA_INTERVAL_SECONDS = "extra_interval_seconds"
+        const val EXTRA_INTERVAL_MILLIS = "extra_interval_millis"
 
         fun start(context: Context, mode: TetherMode, transport: TransportType) {
             val intent = Intent(context, TetherForegroundService::class.java).apply {
@@ -509,10 +511,10 @@ class TetherForegroundService : Service() {
             context.startService(intent)
         }
 
-        fun updateInterval(context: Context, intervalSeconds: Int) {
+        fun updateInterval(context: Context, intervalMillis: Long) {
             val intent = Intent(context, TetherForegroundService::class.java).apply {
                 action = ACTION_UPDATE_INTERVAL
-                putExtra(EXTRA_INTERVAL_SECONDS, intervalSeconds)
+                putExtra(EXTRA_INTERVAL_MILLIS, intervalMillis)
             }
             context.startService(intent)
         }

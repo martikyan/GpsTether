@@ -41,14 +41,26 @@ object TetherAutomationContract {
         // Resolve optional overrides from extras or deep-link URI query params
         val dataUri = intent.data
         val transportRaw = intent.getStringExtra(EXTRA_TRANSPORT) ?: dataUri?.getQueryParameter("transport")
-        val intervalExtra = intent.getIntExtra(EXTRA_INTERVAL, -1)
-            .takeIf { it > 0 } ?: dataUri?.getQueryParameter("interval")?.toIntOrNull()
+        val intervalSecondsParam = run {
+            val extras = intent.extras
+            when {
+                extras?.containsKey(EXTRA_INTERVAL) == true -> {
+                    val raw = @Suppress("DEPRECATION") extras.get(EXTRA_INTERVAL)
+                    when (raw) {
+                        is Number -> raw.toDouble()
+                        is String -> raw.toDoubleOrNull()
+                        else -> null
+                    }
+                }
+                else -> dataUri?.getQueryParameter("interval")?.toDoubleOrNull()
+            }
+        }
         val portExtra = intent.getIntExtra(EXTRA_PORT, -1)
             .takeIf { it in 1024..65535 } ?: dataUri?.getQueryParameter("port")?.toIntOrNull()
         val hostExtra = intent.getStringExtra(EXTRA_HOST) ?: dataUri?.getQueryParameter("host")
 
-        if (intervalExtra != null && intervalExtra in 1..3600) {
-            prefs.setIntervalSeconds(intervalExtra)
+        if (intervalSecondsParam != null && intervalSecondsParam in 0.5..3600.0) {
+            prefs.setIntervalMillis((intervalSecondsParam * 1000.0).toLong())
         }
         if (portExtra != null && portExtra in 1024..65535) {
             prefs.setTcpPort(portExtra)

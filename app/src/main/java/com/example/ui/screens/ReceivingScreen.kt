@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -164,16 +165,17 @@ fun ReceivingScreen(
         }
 
         // Wi-Fi Hotspot Receiver Card
+        val activeWifiCardColor = lerp(
+            MaterialTheme.colorScheme.surfaceContainer,
+            MaterialTheme.colorScheme.primaryContainer,
+            0.35f,
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = if (isReceivingWifi) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                },
+                containerColor = if (isReceivingWifi) activeWifiCardColor else MaterialTheme.colorScheme.surfaceContainer,
             ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (isReceivingWifi) 0.dp else 1.dp),
             border = if (isReceivingWifi) {
                 BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
             } else {
@@ -271,16 +273,17 @@ fun ReceivingScreen(
         }
 
         // Bluetooth Receiver Card
+        val activeBtCardColor = lerp(
+            MaterialTheme.colorScheme.surfaceContainer,
+            MaterialTheme.colorScheme.secondaryContainer,
+            0.40f,
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = if (isReceivingBt) {
-                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                },
+                containerColor = if (isReceivingBt) activeBtCardColor else MaterialTheme.colorScheme.surfaceContainer,
             ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (isReceivingBt) 0.dp else 1.dp),
             border = if (isReceivingBt) {
                 BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary)
             } else {
