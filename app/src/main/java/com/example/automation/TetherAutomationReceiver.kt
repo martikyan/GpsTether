@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.example.data.TetherPreferencesRepository
+import com.example.model.TetherConfig
 import com.example.model.TetherMode
 import com.example.model.TransportType
 import com.example.service.TetherForegroundService
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlin.math.roundToLong
 
 object TetherAutomationContract {
     const val ACTION_START_SHARING = "com.aistudio.gpstether.ACTION_START_SHARING"
@@ -59,8 +61,10 @@ object TetherAutomationContract {
             .takeIf { it in 1024..65535 } ?: dataUri?.getQueryParameter("port")?.toIntOrNull()
         val hostExtra = intent.getStringExtra(EXTRA_HOST) ?: dataUri?.getQueryParameter("host")
 
-        if (intervalSecondsParam != null && intervalSecondsParam in 0.5..3600.0) {
-            prefs.setIntervalMillis((intervalSecondsParam * 1000.0).toLong())
+        val minIntervalSeconds = TetherConfig.MIN_INTERVAL_MILLIS / 1000.0
+        val maxIntervalSeconds = TetherConfig.MAX_INTERVAL_MILLIS / 1000.0
+        if (intervalSecondsParam != null && intervalSecondsParam in minIntervalSeconds..maxIntervalSeconds) {
+            prefs.setIntervalMillis((intervalSecondsParam * 1000.0).roundToLong())
         }
         if (portExtra != null && portExtra in 1024..65535) {
             prefs.setTcpPort(portExtra)

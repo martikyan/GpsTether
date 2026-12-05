@@ -244,7 +244,7 @@ fun SettingsScreen(
                         value = customIntervalText,
                         onValueChange = { input ->
                             val filtered = input.filter { it.isDigit() || it == '.' }
-                            if (filtered.count { it == '.' } <= 1 && filtered.length <= 6) {
+                            if (filtered.count { it == '.' } <= 1 && filtered.length <= 8) {
                                 customIntervalText = filtered
                             }
                         },
@@ -252,7 +252,13 @@ fun SettingsScreen(
                         singleLine = true,
                         isError = !isIntervalValid,
                         supportingText = {
-                            Text(if (isIntervalValid) "Min 0.5s – Max 3600s" else "Enter 0.5 – 3600")
+                            Text(
+                                stringResource(
+                                    R.string.sharing_interval_range,
+                                    TetherConfig.formatIntervalSeconds(TetherConfig.MIN_INTERVAL_MILLIS),
+                                    TetherConfig.formatIntervalSeconds(TetherConfig.MAX_INTERVAL_MILLIS),
+                                ),
+                            )
                         },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMonoFontFamily),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -522,7 +528,7 @@ private fun AutomationApiCard() {
             )
 
             AutomationCommandRow(
-                label = "Start Sharing (extra: transport = wifi | bluetooth, interval = int)",
+                label = "Start Sharing (extra: transport = wifi | bluetooth, interval in seconds)",
                 command = TetherAutomationContract.ACTION_START_SHARING,
                 onCopy = { copyText(TetherAutomationContract.ACTION_START_SHARING) },
             )

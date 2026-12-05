@@ -70,7 +70,8 @@
     <string name="enable_nmea_wifi_sharing_desc">Allow TCP server listening on local Wi-Fi or Hotspot</string>
     <string name="nmea_tcp_port">NMEA Sharing TCP Port</string>
     <string name="sharing_interval_title">Location Sharing Interval</string>
-    <string name="sharing_interval_desc">Polls GPS at this exact cadence without persistent CPU wakelocks</string>
+    <string name="sharing_interval_desc">Sets how often GPS Tether checks for a location to send. Unchanged positions may be sent less often.</string>
+    <string name="sharing_interval_range">%1$s–%2$s seconds</string>
     <string name="custom_interval_seconds">Custom interval (sec)</string>
     <string name="launch_resume_title">Launch Auto-Resume</string>
     <string name="launch_resume_desc">When launched, the app automatically continues the last active Sharing or Receiving configuration.</string>

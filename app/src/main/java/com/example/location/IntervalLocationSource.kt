@@ -12,6 +12,7 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import com.example.model.GpsFix
+import com.example.model.TetherConfig
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.LocationCallback
@@ -66,7 +67,7 @@ class IntervalLocationSource(private val context: Context) {
             return@callbackFlow
         }
 
-        val intervalMs = intervalMillis.coerceAtLeast(500L)
+        val intervalMs = intervalMillis.coerceAtLeast(TetherConfig.MIN_INTERVAL_MILLIS)
         val useFused = isGooglePlayServicesAvailable()
 
         if (useFused) {

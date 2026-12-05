@@ -58,16 +58,19 @@ data class TetherConfig(
     companion object {
         const val DEFAULT_TCP_PORT = 10110
         const val DEFAULT_INTERVAL_MILLIS = 1000L
-        const val MIN_INTERVAL_MILLIS = 500L
+        const val MIN_INTERVAL_MILLIS = 100L
         const val MAX_INTERVAL_MILLIS = 3_600_000L
         const val DEFAULT_HOST_IP = "192.168.43.1"
-        val INTERVAL_PRESETS_MS = listOf(500L, 1000L, 2000L, 5000L)
+        val INTERVAL_PRESETS_MS = listOf(250L, 500L, 1000L, 5000L)
+
+        // Number of consecutive sends to skip when the position is unchanged. Zero disables skipping.
+        const val UNCHANGED_LOCATION_SKIP_COUNT = 3
 
         fun formatIntervalSeconds(intervalMillis: Long): String {
             return if (intervalMillis % 1000L == 0L) {
                 (intervalMillis / 1000L).toString()
             } else {
-                String.format(java.util.Locale.US, "%.2f", intervalMillis / 1000.0)
+                String.format(java.util.Locale.US, "%.3f", intervalMillis / 1000.0)
                     .trimEnd('0')
                     .trimEnd('.')
             }

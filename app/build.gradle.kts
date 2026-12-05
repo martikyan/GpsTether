@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
 plugins {
@@ -16,10 +17,19 @@ android {
     applicationId = "com.aistudio.gpstether.krmpzx"
     minSdk = 23
     targetSdk = 36
-    versionCode = 3
-    versionName = "1.2.0"
+    versionCode = 4
+    versionName = "1.3.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
+
+  splits {
+    abi {
+      isEnable = true
+      reset()
+      include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+      isUniversalApk = true
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -67,6 +77,15 @@ android {
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
+  }
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+  tasks.register<Copy>("packageDebugApks") {
+    group = "build"
+    description = "Builds the ABI-specific and universal debug APKs in the root build directory."
+    from(variant.artifacts.get(SingleArtifact.APK)) { include("*.apk") }
+    into(rootProject.layout.buildDirectory)
   }
 }
 
