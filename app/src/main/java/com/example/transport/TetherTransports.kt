@@ -309,7 +309,8 @@ class NmeaTcpClient(
                     val socket = Socket()
                     currentSocket = socket
                     socket.connect(InetSocketAddress(host, port), 5000)
-                    socket.soTimeout = 15000
+                    socket.keepAlive = true
+                    socket.soTimeout = 75_000
                     attempt = 0
                     onConnected("$host:$port")
 

@@ -21,4 +21,6 @@ object TetherDefaults {
     const val MAX_SMART_SKIP_COUNT = 60
     val SMART_SKIP_PRESETS: List<Int> = listOf(1, 2, 3, 5, 10)
     const val SMART_DISTANCE_THRESHOLD_METERS = 0.5
+    // Stop sending timed keep-alives once the last real GPS fix is older than 60 seconds
+    const val DEFAULT_STALE_FIX_CUTOFF_MS = 60_000L
 }

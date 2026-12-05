@@ -20,6 +20,7 @@ import com.example.location.IntervalLocationSource
 import com.example.location.MockLocationInjector
 import com.example.location.SmartIntervalFilter
 import com.example.model.ConnectionState
+import com.example.model.GpsFix
 import com.example.model.MockLocationStatus
 import com.example.model.TetherConfig
 import com.example.model.TetherMode
@@ -38,7 +39,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -55,6 +58,7 @@ class TetherForegroundService : Service() {
     private var hostTransport: NmeaHostTransport? = null
     private var clientTransport: NmeaClientTransport? = null
     private var locationJob: Job? = null
+    private var keepAliveJob: Job? = null
     private var lastNotificationUpdateMs = 0L
 
     private var currentMode: TetherMode = TetherMode.NONE
@@ -230,6 +234,7 @@ class TetherForegroundService : Service() {
 
     private fun restartLocationPolling(intervalMillis: Long) {
         locationJob?.cancel()
+        keepAliveJob?.cancel()
         val intervalLabel = TetherConfig.formatIntervalSeconds(intervalMillis)
         locationJob = serviceScope.launch {
             locationSource.locationUpdates(intervalMillis)
@@ -237,7 +242,7 @@ class TetherForegroundService : Service() {
                     reportError(throwable.message ?: "Unable to read GPS location")
                 }
                 .collect { fix ->
-                    if (!smartFilter.shouldSend(fix)) {
+                    if (!smartFilter.onFixReceived(fix)) {
                         TetherRuntimeRepository.update { state ->
                             state.copy(
                                 currentFix = fix,
@@ -246,34 +251,49 @@ class TetherForegroundService : Service() {
                         }
                         return@collect
                     }
-                    val sentences = NmeaCodec.formatBundle(fix)
-                    hostTransport?.broadcastLines(sentences)
-                    TetherRuntimeRepository.update { state ->
-                        val refreshedIp = if (state.activeTransport == TransportType.WIFI && state.localIpAddress == "0.0.0.0") {
-                            NetworkUtils.getLocalIpAddress()
-                        } else {
-                            state.localIpAddress
-                        }
-                        state.copy(
-                            localIpAddress = refreshedIp,
-                            currentFix = fix,
-                            packetsTransferred = state.packetsTransferred + sentences.size,
-                            recentNmeaLines = (sentences.asReversed() + state.recentNmeaLines).take(30),
-                        )
-                    }
-                    maybeUpdateNotification(
-                        title = "Sharing GPS (${transportLabel(currentTransport)})",
-                        text = String.format(
-                            Locale.US,
-                            "%.5f, %.5f • %d client(s) • %ss",
-                            fix.latitude,
-                            fix.longitude,
-                            TetherRuntimeRepository.state.value.connectedClientsCount,
-                            intervalLabel,
-                        ),
-                    )
+                    broadcastFix(fix, intervalLabel)
                 }
         }
+
+        val checkStepMs = intervalMillis.coerceIn(250L, 1_000L)
+        keepAliveJob = serviceScope.launch {
+            while (isActive) {
+                delay(checkStepMs)
+                val keepAliveFix = smartFilter.pollKeepAliveFix(intervalMillis)
+                if (keepAliveFix != null) {
+                    broadcastFix(keepAliveFix, intervalLabel)
+                }
+            }
+        }
+    }
+
+    private fun broadcastFix(fix: GpsFix, intervalLabel: String) {
+        val sentences = NmeaCodec.formatBundle(fix)
+        hostTransport?.broadcastLines(sentences)
+        TetherRuntimeRepository.update { state ->
+            val refreshedIp = if (state.activeTransport == TransportType.WIFI && state.localIpAddress == "0.0.0.0") {
+                NetworkUtils.getLocalIpAddress()
+            } else {
+                state.localIpAddress
+            }
+            state.copy(
+                localIpAddress = refreshedIp,
+                currentFix = fix,
+                packetsTransferred = state.packetsTransferred + sentences.size,
+                recentNmeaLines = (sentences.asReversed() + state.recentNmeaLines).take(30),
+            )
+        }
+        maybeUpdateNotification(
+            title = "Sharing GPS (${transportLabel(currentTransport)})",
+            text = String.format(
+                Locale.US,
+                "%.5f, %.5f • %d client(s) • %ss",
+                fix.latitude,
+                fix.longitude,
+                TetherRuntimeRepository.state.value.connectedClientsCount,
+                intervalLabel,
+            ),
+        )
     }
 
     private fun startReceiving(transport: TransportType, config: TetherConfig) {
@@ -402,6 +422,8 @@ class TetherForegroundService : Service() {
     private fun stopAllSessions(resetState: Boolean = true) {
         locationJob?.cancel()
         locationJob = null
+        keepAliveJob?.cancel()
+        keepAliveJob = null
         hostTransport?.stop()
         hostTransport = null
         clientTransport?.stop()

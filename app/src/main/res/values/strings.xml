@@ -116,7 +116,7 @@
 
     <!-- Smart Interval -->
     <string name="smart_interval_title">Smart Interval</string>
-    <string name="smart_interval_desc">If no location change is registered, skip sending up to X times before sending a keep-alive fix.</string>
+    <string name="smart_interval_desc">If no location change is registered, skip sending up to X times before a keep-alive fix. Stops keep-alives once a fix is over 60s old.</string>
     <string name="smart_skip_count_label">Skip unchanged fixes (X times)</string>
     <string name="skipped_label">Skipped</string>
 </resources>
