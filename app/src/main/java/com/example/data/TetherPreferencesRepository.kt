@@ -30,6 +30,8 @@ class TetherPreferencesRepository(private val context: Context) {
         val TCP_PORT = intPreferencesKey("tcp_port")
         val INTERVAL_SECONDS = intPreferencesKey("interval_seconds")
         val INTERVAL_MILLIS = longPreferencesKey("interval_millis")
+        val SMART_INTERVAL_ENABLED = booleanPreferencesKey("smart_interval_enabled")
+        val SMART_SKIP_COUNT = intPreferencesKey("smart_skip_count")
         val TARGET_HOST_IP = stringPreferencesKey("target_host_ip")
         val TARGET_BT_ADDRESS = stringPreferencesKey("target_bt_address")
         val TARGET_BT_NAME = stringPreferencesKey("target_bt_name")
@@ -59,6 +61,9 @@ class TetherPreferencesRepository(private val context: Context) {
                         ?: prefs[Keys.INTERVAL_SECONDS]?.let { it * 1000L }
                         ?: TetherConfig.DEFAULT_INTERVAL_MILLIS
                     ).coerceIn(TetherConfig.MIN_INTERVAL_MILLIS, TetherConfig.MAX_INTERVAL_MILLIS),
+                smartIntervalEnabled = prefs[Keys.SMART_INTERVAL_ENABLED] ?: TetherConfig.DEFAULT_SMART_INTERVAL_ENABLED,
+                smartSkipCount = (prefs[Keys.SMART_SKIP_COUNT] ?: TetherConfig.DEFAULT_SMART_SKIP_COUNT)
+                    .coerceIn(TetherConfig.MIN_SMART_SKIP_COUNT, TetherConfig.MAX_SMART_SKIP_COUNT),
                 targetHostIp = prefs[Keys.TARGET_HOST_IP] ?: TetherConfig.DEFAULT_HOST_IP,
                 targetBtAddress = prefs[Keys.TARGET_BT_ADDRESS] ?: "",
                 targetBtName = prefs[Keys.TARGET_BT_NAME] ?: "",
@@ -98,6 +103,21 @@ class TetherPreferencesRepository(private val context: Context) {
             prefs[Keys.INTERVAL_MILLIS] = millis.coerceIn(
                 TetherConfig.MIN_INTERVAL_MILLIS,
                 TetherConfig.MAX_INTERVAL_MILLIS,
+            )
+        }
+    }
+
+    suspend fun setSmartIntervalEnabled(enabled: Boolean) {
+        context.tetherDataStore.edit { prefs ->
+            prefs[Keys.SMART_INTERVAL_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setSmartSkipCount(count: Int) {
+        context.tetherDataStore.edit { prefs ->
+            prefs[Keys.SMART_SKIP_COUNT] = count.coerceIn(
+                TetherConfig.MIN_SMART_SKIP_COUNT,
+                TetherConfig.MAX_SMART_SKIP_COUNT,
             )
         }
     }

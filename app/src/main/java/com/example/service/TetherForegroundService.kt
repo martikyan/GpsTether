@@ -18,6 +18,7 @@ import com.example.R
 import com.example.data.TetherPreferencesRepository
 import com.example.location.IntervalLocationSource
 import com.example.location.MockLocationInjector
+import com.example.location.SmartIntervalFilter
 import com.example.model.ConnectionState
 import com.example.model.MockLocationStatus
 import com.example.model.TetherConfig
@@ -49,6 +50,7 @@ class TetherForegroundService : Service() {
     private lateinit var locationSource: IntervalLocationSource
     private lateinit var mockInjector: MockLocationInjector
     private val nmeaAssembler = NmeaStreamAssembler()
+    private val smartFilter = SmartIntervalFilter()
 
     private var hostTransport: NmeaHostTransport? = null
     private var clientTransport: NmeaClientTransport? = null
@@ -79,6 +81,12 @@ class TetherForegroundService : Service() {
                     TetherRuntimeRepository.update { it.copy(intervalMillis = newIntervalMs) }
                     restartLocationPolling(newIntervalMs)
                 }
+                return START_STICKY
+            }
+            ACTION_UPDATE_SMART_INTERVAL -> {
+                val enabled = intent.getBooleanExtra(EXTRA_SMART_ENABLED, TetherConfig.DEFAULT_SMART_INTERVAL_ENABLED)
+                val skipCount = intent.getIntExtra(EXTRA_SMART_SKIP_COUNT, TetherConfig.DEFAULT_SMART_SKIP_COUNT)
+                smartFilter.configure(enabled, skipCount)
                 return START_STICKY
             }
             ACTION_START -> {
@@ -144,6 +152,8 @@ class TetherForegroundService : Service() {
 
         val localIp = NetworkUtils.getLocalIpAddress()
         val intervalLabel = TetherConfig.formatIntervalSeconds(config.intervalMillis)
+        smartFilter.configure(config.smartIntervalEnabled, config.smartSkipCount)
+        smartFilter.reset()
         TetherRuntimeRepository.update {
             it.copy(
                 activeMode = TetherMode.SHARING,
@@ -154,6 +164,7 @@ class TetherForegroundService : Service() {
                 intervalMillis = config.intervalMillis,
                 connectedClientsCount = 0,
                 packetsTransferred = 0L,
+                packetsSkipped = 0L,
                 errorMessage = null,
             )
         }
@@ -226,6 +237,15 @@ class TetherForegroundService : Service() {
                     reportError(throwable.message ?: "Unable to read GPS location")
                 }
                 .collect { fix ->
+                    if (!smartFilter.shouldSend(fix)) {
+                        TetherRuntimeRepository.update { state ->
+                            state.copy(
+                                currentFix = fix,
+                                packetsSkipped = state.packetsSkipped + 1,
+                            )
+                        }
+                        return@collect
+                    }
                     val sentences = NmeaCodec.formatBundle(fix)
                     hostTransport?.broadcastLines(sentences)
                     TetherRuntimeRepository.update { state ->
@@ -490,10 +510,13 @@ class TetherForegroundService : Service() {
         const val ACTION_START = "com.example.action.START_TETHER"
         const val ACTION_STOP = "com.example.action.STOP_TETHER"
         const val ACTION_UPDATE_INTERVAL = "com.example.action.UPDATE_INTERVAL"
+        const val ACTION_UPDATE_SMART_INTERVAL = "com.example.action.UPDATE_SMART_INTERVAL"
 
         const val EXTRA_MODE = "extra_mode"
         const val EXTRA_TRANSPORT = "extra_transport"
         const val EXTRA_INTERVAL_MILLIS = "extra_interval_millis"
+        const val EXTRA_SMART_ENABLED = "extra_smart_enabled"
+        const val EXTRA_SMART_SKIP_COUNT = "extra_smart_skip_count"
 
         fun start(context: Context, mode: TetherMode, transport: TransportType) {
             val intent = Intent(context, TetherForegroundService::class.java).apply {
@@ -515,6 +538,15 @@ class TetherForegroundService : Service() {
             val intent = Intent(context, TetherForegroundService::class.java).apply {
                 action = ACTION_UPDATE_INTERVAL
                 putExtra(EXTRA_INTERVAL_MILLIS, intervalMillis)
+            }
+            context.startService(intent)
+        }
+
+        fun updateSmartInterval(context: Context, enabled: Boolean, skipCount: Int) {
+            val intent = Intent(context, TetherForegroundService::class.java).apply {
+                action = ACTION_UPDATE_SMART_INTERVAL
+                putExtra(EXTRA_SMART_ENABLED, enabled)
+                putExtra(EXTRA_SMART_SKIP_COUNT, skipCount)
             }
             context.startService(intent)
         }

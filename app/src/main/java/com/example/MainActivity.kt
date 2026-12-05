@@ -375,6 +375,8 @@ fun GpsTetherApp(viewModel: TetherViewModel) {
                                 onWifiSharingToggled = { viewModel.setWifiSharingEnabled(it) },
                                 onApplyTcpPort = { viewModel.setTcpPort(it) },
                                 onSelectInterval = { viewModel.setIntervalMillis(it) },
+                                onSmartIntervalToggled = { viewModel.setSmartIntervalEnabled(it) },
+                                onSelectSmartSkipCount = { viewModel.setSmartSkipCount(it) },
                                 onRequestForegroundLocation = requestLocationPermissions,
                                 onRequestBackgroundLocation = requestBackgroundLocation,
                                 onOpenAppSettings = openAppSettings,

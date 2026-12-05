@@ -50,18 +50,25 @@ data class TetherConfig(
     val wifiSharingEnabled: Boolean = true,
     val tcpPort: Int = DEFAULT_TCP_PORT,
     val intervalMillis: Long = DEFAULT_INTERVAL_MILLIS,
+    val smartIntervalEnabled: Boolean = DEFAULT_SMART_INTERVAL_ENABLED,
+    val smartSkipCount: Int = DEFAULT_SMART_SKIP_COUNT,
     val targetHostIp: String = DEFAULT_HOST_IP,
     val targetBtAddress: String = "",
     val targetBtName: String = "",
     val showNmeaMonitor: Boolean = false,
 ) {
     companion object {
-        const val DEFAULT_TCP_PORT = 10110
-        const val DEFAULT_INTERVAL_MILLIS = 1000L
-        const val MIN_INTERVAL_MILLIS = 500L
-        const val MAX_INTERVAL_MILLIS = 3_600_000L
-        const val DEFAULT_HOST_IP = "192.168.43.1"
-        val INTERVAL_PRESETS_MS = listOf(500L, 1000L, 2000L, 5000L)
+        const val DEFAULT_TCP_PORT = com.example.config.TetherDefaults.DEFAULT_TCP_PORT
+        const val DEFAULT_INTERVAL_MILLIS = com.example.config.TetherDefaults.DEFAULT_INTERVAL_MILLIS
+        const val MIN_INTERVAL_MILLIS = com.example.config.TetherDefaults.MIN_INTERVAL_MILLIS
+        const val MAX_INTERVAL_MILLIS = com.example.config.TetherDefaults.MAX_INTERVAL_MILLIS
+        const val DEFAULT_HOST_IP = com.example.config.TetherDefaults.DEFAULT_HOST_IP
+        const val DEFAULT_SMART_INTERVAL_ENABLED = com.example.config.TetherDefaults.DEFAULT_SMART_INTERVAL_ENABLED
+        const val DEFAULT_SMART_SKIP_COUNT = com.example.config.TetherDefaults.DEFAULT_SMART_SKIP_COUNT
+        const val MIN_SMART_SKIP_COUNT = com.example.config.TetherDefaults.MIN_SMART_SKIP_COUNT
+        const val MAX_SMART_SKIP_COUNT = com.example.config.TetherDefaults.MAX_SMART_SKIP_COUNT
+        val INTERVAL_PRESETS_MS = com.example.config.TetherDefaults.INTERVAL_PRESETS_MS
+        val SMART_SKIP_PRESETS = com.example.config.TetherDefaults.SMART_SKIP_PRESETS
 
         fun formatIntervalSeconds(intervalMillis: Long): String {
             return if (intervalMillis % 1000L == 0L) {
@@ -86,6 +93,7 @@ data class TetherRuntimeState(
     val remoteEndpointLabel: String = "",
     val currentFix: GpsFix? = null,
     val packetsTransferred: Long = 0L,
+    val packetsSkipped: Long = 0L,
     val recentNmeaLines: List<String> = emptyList(),
     val mockLocationStatus: MockLocationStatus = MockLocationStatus.NOT_SELECTED,
     val errorMessage: String? = null,

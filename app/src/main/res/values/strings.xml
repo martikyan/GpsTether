@@ -25,7 +25,7 @@
     <string name="bluetooth_sharing_desc">Host a Bluetooth SPP RFCOMM channel for paired clients</string>
     <string name="wifi_sharing_disabled_hint">Wi-Fi NMEA sharing is disabled in Settings</string>
     <string name="enable_and_start">Enable &amp; Start</string>
-    <string name="active_endpoint_format">NMEA IP: %1$s  •  Port: %2$d</string>
+    <string name="active_endpoint_format">%1$s:%2$d</string>
     <string name="connected_clients_format">Connected clients: %1$d</string>
     <string name="interval_label">Broadcast Interval</string>
     <string name="waiting_for_gps">Waiting for GPS fix…</string>
@@ -96,6 +96,8 @@
     <string name="shortcut_start_bt_sharing_long">Start Bluetooth GPS Sharing</string>
     <string name="shortcut_start_wifi_receiving">Wi-Fi Receive</string>
     <string name="shortcut_start_wifi_receiving_long">Start Wi-Fi Mock Receiving</string>
+    <string name="shortcut_start_bt_receiving_long">Start Bluetooth Mock Receiving</string>
+    <string name="shortcut_toggle_sharing_long">Toggle GPS Sharing</string>
     <string name="shortcut_stop_tether">Stop Tether</string>
     <string name="shortcut_stop_tether_long">Stop GPS Tether</string>
 
@@ -111,4 +113,10 @@
     <string name="bg_location_needs_fg">Grant foreground location permission first, then enable \"Allow all the time\".</string>
     <string name="enable_all_the_time">Allow All the Time</string>
     <string name="open_app_permissions">App Settings</string>
+
+    <!-- Smart Interval -->
+    <string name="smart_interval_title">Smart Interval</string>
+    <string name="smart_interval_desc">If no location change is registered, skip sending up to X times before sending a keep-alive fix.</string>
+    <string name="smart_skip_count_label">Skip unchanged fixes (X times)</string>
+    <string name="skipped_label">Skipped</string>
 </resources>

@@ -318,18 +318,37 @@ fun SharingScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Timer,
-                        contentDescription = stringResource(R.string.interval_label),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = "${stringResource(R.string.interval_label)}: ${TetherConfig.formatIntervalSeconds(config.intervalMillis)}s",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Timer,
+                            contentDescription = stringResource(R.string.interval_label),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "${stringResource(R.string.interval_label)}: ${TetherConfig.formatIntervalSeconds(config.intervalMillis)}s",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                    if (config.smartIntervalEnabled) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                text = "Smart skip: ${config.smartSkipCount}x",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
                 }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -353,6 +372,7 @@ fun SharingScreen(
             packetsTransferred = if (runtimeState.activeMode == TetherMode.SHARING) runtimeState.packetsTransferred else 0L,
             latestNmeaLine = if (runtimeState.activeMode == TetherMode.SHARING) runtimeState.recentNmeaLines.firstOrNull() else null,
             isActive = runtimeState.activeMode == TetherMode.SHARING,
+            packetsSkipped = if (runtimeState.activeMode == TetherMode.SHARING) runtimeState.packetsSkipped else 0L,
         )
 
         AnimatedVisibility(visible = config.showNmeaMonitor) {

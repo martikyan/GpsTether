@@ -226,6 +226,28 @@ class TetherViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun setSmartIntervalEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setSmartIntervalEnabled(enabled)
+            if (runtimeState.value.activeMode == TetherMode.SHARING) {
+                TetherForegroundService.updateSmartInterval(context, enabled, config.value.smartSkipCount)
+            }
+        }
+    }
+
+    fun setSmartSkipCount(count: Int) {
+        val clamped = count.coerceIn(
+            TetherConfig.MIN_SMART_SKIP_COUNT,
+            TetherConfig.MAX_SMART_SKIP_COUNT,
+        )
+        viewModelScope.launch {
+            prefsRepo.setSmartSkipCount(clamped)
+            if (runtimeState.value.activeMode == TetherMode.SHARING) {
+                TetherForegroundService.updateSmartInterval(context, config.value.smartIntervalEnabled, clamped)
+            }
+        }
+    }
+
     fun setTargetHostIp(ip: String) {
         viewModelScope.launch {
             prefsRepo.setTargetHostIp(ip)

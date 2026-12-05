@@ -3,54 +3,48 @@
     <shortcut
         android:shortcutId="start_wifi_sharing"
         android:enabled="true"
-        android:icon="@drawable/ic_stat_gps_tether"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/shortcut_start_wifi_sharing"
         android:shortcutLongLabel="@string/shortcut_start_wifi_sharing_long">
         <intent
             android:action="com.aistudio.gpstether.ACTION_START_SHARING"
             android:targetPackage="com.aistudio.gpstether.krmpzx"
-            android:targetClass="com.example.automation.AutomationActivity">
-            <extra android:name="transport" android:value="wifi" />
-        </intent>
+            android:targetClass="com.example.automation.StartWifiSharingActivity" />
     </shortcut>
 
     <shortcut
         android:shortcutId="start_bt_sharing"
         android:enabled="true"
-        android:icon="@drawable/ic_stat_gps_tether"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/shortcut_start_bt_sharing"
         android:shortcutLongLabel="@string/shortcut_start_bt_sharing_long">
         <intent
             android:action="com.aistudio.gpstether.ACTION_START_SHARING"
             android:targetPackage="com.aistudio.gpstether.krmpzx"
-            android:targetClass="com.example.automation.AutomationActivity">
-            <extra android:name="transport" android:value="bluetooth" />
-        </intent>
+            android:targetClass="com.example.automation.StartBluetoothSharingActivity" />
     </shortcut>
 
     <shortcut
         android:shortcutId="start_wifi_receiving"
         android:enabled="true"
-        android:icon="@drawable/ic_stat_gps_tether"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/shortcut_start_wifi_receiving"
         android:shortcutLongLabel="@string/shortcut_start_wifi_receiving_long">
         <intent
             android:action="com.aistudio.gpstether.ACTION_START_RECEIVING"
             android:targetPackage="com.aistudio.gpstether.krmpzx"
-            android:targetClass="com.example.automation.AutomationActivity">
-            <extra android:name="transport" android:value="wifi" />
-        </intent>
+            android:targetClass="com.example.automation.StartWifiReceivingActivity" />
     </shortcut>
 
     <shortcut
         android:shortcutId="stop_tether"
         android:enabled="true"
-        android:icon="@drawable/ic_stat_gps_tether"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/shortcut_stop_tether"
         android:shortcutLongLabel="@string/shortcut_stop_tether_long">
         <intent
             android:action="com.aistudio.gpstether.ACTION_STOP_SHARING"
             android:targetPackage="com.aistudio.gpstether.krmpzx"
-            android:targetClass="com.example.automation.AutomationActivity" />
+            android:targetClass="com.example.automation.StopTetherActivity" />
     </shortcut>
 </shortcuts>

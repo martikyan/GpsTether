@@ -33,16 +33,23 @@ object TetherAutomationContract {
         }
     }
 
-    suspend fun handleIntent(context: Context, intent: Intent?, allowTrampolineFallback: Boolean = true) {
-        val action = intent?.action ?: return
+    suspend fun handleIntent(
+        context: Context,
+        intent: Intent?,
+        allowTrampolineFallback: Boolean = true,
+        defaultAction: String? = null,
+        defaultTransport: TransportType? = null,
+    ) {
+        val rawAction = intent?.action?.takeUnless { it == Intent.ACTION_MAIN }
+        val action = rawAction ?: defaultAction ?: return
         val prefs = TetherPreferencesRepository(context.applicationContext)
         val currentConfig = prefs.getCurrentConfig()
 
         // Resolve optional overrides from extras or deep-link URI query params
-        val dataUri = intent.data
-        val transportRaw = intent.getStringExtra(EXTRA_TRANSPORT) ?: dataUri?.getQueryParameter("transport")
+        val dataUri = intent?.data
+        val transportRaw = intent?.getStringExtra(EXTRA_TRANSPORT) ?: dataUri?.getQueryParameter("transport")
         val intervalSecondsParam = run {
-            val extras = intent.extras
+            val extras = intent?.extras
             when {
                 extras?.containsKey(EXTRA_INTERVAL) == true -> {
                     val raw = @Suppress("DEPRECATION") extras.get(EXTRA_INTERVAL)
@@ -55,11 +62,11 @@ object TetherAutomationContract {
                 else -> dataUri?.getQueryParameter("interval")?.toDoubleOrNull()
             }
         }
-        val portExtra = intent.getIntExtra(EXTRA_PORT, -1)
-            .takeIf { it in 1024..65535 } ?: dataUri?.getQueryParameter("port")?.toIntOrNull()
-        val hostExtra = intent.getStringExtra(EXTRA_HOST) ?: dataUri?.getQueryParameter("host")
+        val portExtra = intent?.getIntExtra(EXTRA_PORT, -1)
+            ?.takeIf { it in 1024..65535 } ?: dataUri?.getQueryParameter("port")?.toIntOrNull()
+        val hostExtra = intent?.getStringExtra(EXTRA_HOST) ?: dataUri?.getQueryParameter("host")
 
-        if (intervalSecondsParam != null && intervalSecondsParam in 0.5..3600.0) {
+        if (intervalSecondsParam != null && intervalSecondsParam in 0.2..3600.0) {
             prefs.setIntervalMillis((intervalSecondsParam * 1000.0).toLong())
         }
         if (portExtra != null && portExtra in 1024..65535) {
@@ -83,9 +90,11 @@ object TetherAutomationContract {
             action
         }
 
+        val fallbackTransport = defaultTransport ?: currentConfig.lastTransport
+
         when (resolvedAction) {
             ACTION_START_SHARING -> {
-                val transport = parseTransport(transportRaw, currentConfig.lastTransport)
+                val transport = parseTransport(transportRaw, fallbackTransport)
                 if (transport == TransportType.WIFI && !currentConfig.wifiSharingEnabled) {
                     prefs.setWifiSharingEnabled(true)
                 }
@@ -93,7 +102,7 @@ object TetherAutomationContract {
                 startServiceSafely(context, TetherMode.SHARING, transport, allowTrampolineFallback)
             }
             ACTION_START_RECEIVING -> {
-                val transport = parseTransport(transportRaw, currentConfig.lastTransport)
+                val transport = parseTransport(transportRaw, fallbackTransport)
                 prefs.saveLastSession(TetherMode.RECEIVING, transport)
                 startServiceSafely(context, TetherMode.RECEIVING, transport, allowTrampolineFallback)
             }
@@ -105,7 +114,7 @@ object TetherAutomationContract {
                 if (isCurrentlySharing) {
                     TetherForegroundService.stop(context.applicationContext)
                 } else {
-                    val transport = parseTransport(transportRaw, currentConfig.lastTransport)
+                    val transport = parseTransport(transportRaw, fallbackTransport)
                     if (transport == TransportType.WIFI && !currentConfig.wifiSharingEnabled) {
                         prefs.setWifiSharingEnabled(true)
                     }

@@ -70,6 +70,8 @@ fun SettingsScreen(
     onWifiSharingToggled: (Boolean) -> Unit,
     onApplyTcpPort: (Int) -> Unit,
     onSelectInterval: (Long) -> Unit,
+    onSmartIntervalToggled: (Boolean) -> Unit,
+    onSelectSmartSkipCount: (Int) -> Unit,
     onRequestForegroundLocation: () -> Unit,
     onRequestBackgroundLocation: () -> Unit,
     onOpenAppSettings: () -> Unit,
@@ -81,12 +83,18 @@ fun SettingsScreen(
     var customIntervalText by remember(config.intervalMillis) {
         mutableStateOf(TetherConfig.formatIntervalSeconds(config.intervalMillis))
     }
+    var smartSkipText by remember(config.smartSkipCount) {
+        mutableStateOf(config.smartSkipCount.toString())
+    }
 
     LaunchedEffect(config.tcpPort) {
         portText = config.tcpPort.toString()
     }
     LaunchedEffect(config.intervalMillis) {
         customIntervalText = TetherConfig.formatIntervalSeconds(config.intervalMillis)
+    }
+    LaunchedEffect(config.smartSkipCount) {
+        smartSkipText = config.smartSkipCount.toString()
     }
 
     val parsedPort = portText.toIntOrNull()
@@ -95,6 +103,9 @@ fun SettingsScreen(
     val parsedIntervalMs = parsedIntervalSec?.let { Math.round(it * 1000.0) }
     val isIntervalValid = parsedIntervalMs != null &&
         parsedIntervalMs in TetherConfig.MIN_INTERVAL_MILLIS..TetherConfig.MAX_INTERVAL_MILLIS
+    val parsedSmartSkip = smartSkipText.toIntOrNull()
+    val isSmartSkipValid = parsedSmartSkip != null &&
+        parsedSmartSkip in TetherConfig.MIN_SMART_SKIP_COUNT..TetherConfig.MAX_SMART_SKIP_COUNT
 
     Column(
         modifier = modifier
@@ -252,7 +263,7 @@ fun SettingsScreen(
                         singleLine = true,
                         isError = !isIntervalValid,
                         supportingText = {
-                            Text(if (isIntervalValid) "Min 0.5s – Max 3600s" else "Enter 0.5 – 3600")
+                            Text(if (isIntervalValid) "Min 0.2s – Max 3600s" else "Enter 0.2 – 3600")
                         },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMonoFontFamily),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -269,6 +280,92 @@ fun SettingsScreen(
                             .testTag("apply_interval_button"),
                     ) {
                         Text(stringResource(R.string.apply))
+                    }
+                }
+            }
+        }
+
+        // Smart Interval Card
+        ElevatedCard(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.smart_interval_title),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.smart_interval_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = config.smartIntervalEnabled,
+                        onCheckedChange = onSmartIntervalToggled,
+                        modifier = Modifier.testTag("smart_interval_switch"),
+                    )
+                }
+
+                AnimatedVisibility(visible = config.smartIntervalEnabled) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HorizontalDivider()
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            TetherConfig.SMART_SKIP_PRESETS.forEach { count ->
+                                FilterChip(
+                                    selected = config.smartSkipCount == count,
+                                    onClick = { onSelectSmartSkipCount(count) },
+                                    label = { Text("${count}x") },
+                                    modifier = Modifier.testTag("smart_skip_chip_${count}"),
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = smartSkipText,
+                                onValueChange = { smartSkipText = it.filter { ch -> ch.isDigit() }.take(2) },
+                                label = { Text(stringResource(R.string.smart_skip_count_label)) },
+                                singleLine = true,
+                                isError = !isSmartSkipValid,
+                                supportingText = {
+                                    Text(if (isSmartSkipValid) "Range: 1 – 60 (default 3)" else "Enter 1 – 60")
+                                },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMonoFontFamily),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("custom_smart_skip_input"),
+                            )
+                            FilledTonalButton(
+                                onClick = { parsedSmartSkip?.let(onSelectSmartSkipCount) },
+                                enabled = isSmartSkipValid && parsedSmartSkip != config.smartSkipCount,
+                                modifier = Modifier
+                                    .padding(top = 8.dp)
+                                    .height(48.dp)
+                                    .testTag("apply_smart_skip_button"),
+                            ) {
+                                Text(stringResource(R.string.apply))
+                            }
+                        }
                     }
                 }
             }
