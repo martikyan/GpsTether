@@ -52,7 +52,6 @@ data class TetherConfig(
     val intervalMillis: Long = DEFAULT_INTERVAL_MILLIS,
     val smartIntervalEnabled: Boolean = DEFAULT_SMART_INTERVAL_ENABLED,
     val smartSkipCount: Int = DEFAULT_SMART_SKIP_COUNT,
-    val targetHostIp: String = DEFAULT_HOST_IP,
     val targetBtAddress: String = "",
     val targetBtName: String = "",
     val showNmeaMonitor: Boolean = false,

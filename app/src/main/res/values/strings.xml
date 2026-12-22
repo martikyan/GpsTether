@@ -42,6 +42,8 @@
     <string name="host_ip_label">Host IP Address</string>
     <string name="tcp_port_label">TCP Port</string>
     <string name="use_hotspot_gateway">Detect Gateway</string>
+    <string name="auto_detected_gateway_hint">Auto-detected gateway</string>
+    <string name="session_override_hint">Session override (not saved)</string>
     <string name="select_bt_device">Select Paired Device</string>
     <string name="no_bt_device_selected">No device selected</string>
     <string name="mock_ready_title">Mock Location Ready</string>

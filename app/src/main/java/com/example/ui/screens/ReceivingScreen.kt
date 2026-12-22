@@ -36,7 +36,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +68,8 @@ fun ReceivingScreen(
     runtimeState: TetherRuntimeState,
     permissions: PermissionSnapshot,
     mockStatus: MockLocationStatus,
+    detectedGatewayIp: String,
+    manualHostIpOverride: String?,
     isBluetoothEnabled: Boolean,
     pairedDevices: List<PairedDeviceInfo>,
     onOpenDeveloperOptions: () -> Unit,
@@ -87,14 +88,11 @@ fun ReceivingScreen(
     val isReceivingBt = runtimeState.activeMode == TetherMode.RECEIVING &&
         runtimeState.activeTransport == TransportType.BLUETOOTH
 
-    var hostIpDraft by remember(config.targetHostIp) { mutableStateOf(config.targetHostIp) }
+    val activeHostIp = runtimeState.remoteEndpointLabel
+        .substringBefore(':')
+        .takeIf { isReceivingWifi && it.isNotBlank() }
+    val displayedHostIp = manualHostIpOverride ?: activeHostIp ?: detectedGatewayIp
     var showBtPicker by remember { mutableStateOf(false) }
-
-    LaunchedEffect(config.targetHostIp) {
-        if (hostIpDraft != config.targetHostIp) {
-            hostIpDraft = config.targetHostIp
-        }
-    }
 
     Column(
         modifier = modifier
@@ -216,9 +214,8 @@ fun ReceivingScreen(
                 }
 
                 OutlinedTextField(
-                    value = hostIpDraft,
+                    value = displayedHostIp,
                     onValueChange = { value ->
-                        hostIpDraft = value
                         onHostIpChanged(value)
                     },
                     label = { Text(stringResource(R.string.host_ip_label)) },
@@ -227,7 +224,12 @@ fun ReceivingScreen(
                     textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = JetBrainsMonoFontFamily),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     supportingText = {
-                        Text("Port ${config.tcpPort} (configure in Settings)")
+                        val modeHint = if (manualHostIpOverride.isNullOrBlank()) {
+                            stringResource(R.string.auto_detected_gateway_hint)
+                        } else {
+                            stringResource(R.string.session_override_hint)
+                        }
+                        Text("$modeHint • Port ${config.tcpPort}")
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -261,7 +263,6 @@ fun ReceivingScreen(
                             if (mockStatus != MockLocationStatus.READY && !isReceivingWifi) {
                                 onOpenDeveloperOptions()
                             } else {
-                                onHostIpChanged(hostIpDraft)
                                 onToggleWifiReceiving()
                             }
                         },

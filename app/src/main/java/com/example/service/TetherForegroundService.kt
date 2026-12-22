@@ -98,12 +98,13 @@ class TetherForegroundService : Service() {
                 val transportName = intent.getStringExtra(EXTRA_TRANSPORT) ?: TransportType.WIFI.name
                 val mode = runCatching { TetherMode.valueOf(modeName) }.getOrDefault(TetherMode.NONE)
                 val transport = runCatching { TransportType.valueOf(transportName) }.getOrDefault(TransportType.WIFI)
+                val hostOverride = intent.getStringExtra(EXTRA_HOST_OVERRIDE)?.trim()?.takeIf { it.isNotBlank() }
                 if (mode == TetherMode.NONE) {
                     stopAllSessions()
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                startSession(mode, transport)
+                startSession(mode, transport, hostOverride)
                 return START_STICKY
             }
             else -> {
@@ -121,7 +122,11 @@ class TetherForegroundService : Service() {
         }
     }
 
-    private fun startSession(mode: TetherMode, transport: TransportType) {
+    private fun startSession(
+        mode: TetherMode,
+        transport: TransportType,
+        hostOverride: String? = null,
+    ) {
         stopAllSessions(resetState = false)
 
         currentMode = mode
@@ -142,7 +147,7 @@ class TetherForegroundService : Service() {
             val config = prefsRepo.getCurrentConfig()
             when (mode) {
                 TetherMode.SHARING -> startSharing(transport, config)
-                TetherMode.RECEIVING -> startReceiving(transport, config)
+                TetherMode.RECEIVING -> startReceiving(transport, config, hostOverride)
                 TetherMode.NONE -> stopSelf()
             }
         }
@@ -296,7 +301,11 @@ class TetherForegroundService : Service() {
         )
     }
 
-    private fun startReceiving(transport: TransportType, config: TetherConfig) {
+    private fun startReceiving(
+        transport: TransportType,
+        config: TetherConfig,
+        hostOverride: String? = null,
+    ) {
         val mockStatus = mockInjector.checkMockLocationStatus()
         TetherRuntimeRepository.update {
             it.copy(
@@ -352,12 +361,14 @@ class TetherForegroundService : Service() {
 
         clientTransport = when (transport) {
             TransportType.WIFI -> NmeaTcpClient(
-                host = config.targetHostIp,
+                hostProvider = {
+                    hostOverride ?: NetworkUtils.detectHotspotGatewayIp(applicationContext)
+                },
                 port = config.tcpPort,
                 scope = serviceScope,
-                onConnecting = {
+                onConnecting = { endpoint ->
                     TetherRuntimeRepository.update {
-                        it.copy(connectionState = ConnectionState.CONNECTING, remoteEndpointLabel = "${config.targetHostIp}:${config.tcpPort}", errorMessage = null)
+                        it.copy(connectionState = ConnectionState.CONNECTING, remoteEndpointLabel = endpoint, errorMessage = null)
                     }
                 },
                 onConnected = { endpoint ->
@@ -539,12 +550,22 @@ class TetherForegroundService : Service() {
         const val EXTRA_INTERVAL_MILLIS = "extra_interval_millis"
         const val EXTRA_SMART_ENABLED = "extra_smart_enabled"
         const val EXTRA_SMART_SKIP_COUNT = "extra_smart_skip_count"
+        const val EXTRA_HOST_OVERRIDE = "extra_host_override"
 
-        fun start(context: Context, mode: TetherMode, transport: TransportType) {
+        fun start(
+            context: Context,
+            mode: TetherMode,
+            transport: TransportType,
+            hostOverride: String? = null,
+        ) {
             val intent = Intent(context, TetherForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_MODE, mode.name)
                 putExtra(EXTRA_TRANSPORT, transport.name)
+                val trimmedOverride = hostOverride?.trim()?.takeIf { it.isNotBlank() }
+                if (trimmedOverride != null) {
+                    putExtra(EXTRA_HOST_OVERRIDE, trimmedOverride)
+                }
             }
             ContextCompat.startForegroundService(context, intent)
         }

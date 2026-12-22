@@ -339,6 +339,8 @@ fun GpsTetherApp(viewModel: TetherViewModel) {
                                 runtimeState = runtimeState,
                                 permissions = uiExtras.permissions,
                                 mockStatus = uiExtras.mockStatus,
+                                detectedGatewayIp = uiExtras.detectedGatewayIp,
+                                manualHostIpOverride = uiExtras.manualHostIpOverride,
                                 isBluetoothEnabled = uiExtras.isBluetoothEnabled,
                                 pairedDevices = uiExtras.pairedDevices,
                                 onOpenDeveloperOptions = openDeveloperOptions,

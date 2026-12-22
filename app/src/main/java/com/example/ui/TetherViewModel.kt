@@ -47,6 +47,8 @@ data class TetherUiExtras(
     val permissions: PermissionSnapshot = PermissionSnapshot(),
     val mockStatus: MockLocationStatus = MockLocationStatus.NOT_SELECTED,
     val previewLocalIp: String = "0.0.0.0",
+    val detectedGatewayIp: String = TetherConfig.DEFAULT_HOST_IP,
+    val manualHostIpOverride: String? = null,
     val isBluetoothEnabled: Boolean = false,
     val pairedDevices: List<PairedDeviceInfo> = emptyList(),
     val statusBannerMessage: String? = null,
@@ -96,6 +98,7 @@ class TetherViewModel(application: Application) : AndroidViewModel(application) 
         }
         val mockStatus = mockInjector.checkMockLocationStatus()
         val localIp = NetworkUtils.getLocalIpAddress()
+        val gatewayIp = NetworkUtils.detectHotspotGatewayIp(context)
         val btEnabled = BluetoothCompat.isEnabled(context)
         val paired = BluetoothCompat.getPairedDevices(context)
 
@@ -109,6 +112,7 @@ class TetherViewModel(application: Application) : AndroidViewModel(application) 
                 ),
                 mockStatus = mockStatus,
                 previewLocalIp = localIp,
+                detectedGatewayIp = gatewayIp,
                 isBluetoothEnabled = btEnabled,
                 pairedDevices = paired,
             )
@@ -168,7 +172,6 @@ class TetherViewModel(application: Application) : AndroidViewModel(application) 
             }
             TetherMode.RECEIVING -> {
                 if (_uiExtras.value.mockStatus != MockLocationStatus.READY) return false
-                if (transport == TransportType.WIFI && currentConfig.targetHostIp.isBlank()) return false
                 if (transport == TransportType.BLUETOOTH && (!perms.hasBluetoothConnect || !BluetoothCompat.isEnabled(context) || currentConfig.targetBtAddress.isBlank())) return false
                 true
             }
@@ -188,14 +191,37 @@ class TetherViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startReceiving(transport: TransportType) {
         viewModelScope.launch {
+            val hostOverride = if (transport == TransportType.WIFI) {
+                _uiExtras.value.manualHostIpOverride?.trim()?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+            val gatewayIp = if (transport == TransportType.WIFI && hostOverride == null) {
+                NetworkUtils.detectHotspotGatewayIp(context)
+            } else {
+                _uiExtras.value.detectedGatewayIp
+            }
             prefsRepo.saveLastSession(TetherMode.RECEIVING, transport)
-            _uiExtras.update { it.copy(statusBannerMessage = null) }
-            TetherForegroundService.start(context, TetherMode.RECEIVING, transport)
+            _uiExtras.update {
+                it.copy(
+                    detectedGatewayIp = gatewayIp,
+                    manualHostIpOverride = hostOverride,
+                    statusBannerMessage = null,
+                )
+            }
+            TetherForegroundService.start(context, TetherMode.RECEIVING, transport, hostOverride)
         }
     }
 
     fun stopSession() {
         TetherForegroundService.stop(context)
+        val gatewayIp = NetworkUtils.detectHotspotGatewayIp(context)
+        _uiExtras.update {
+            it.copy(
+                detectedGatewayIp = gatewayIp,
+                manualHostIpOverride = null,
+            )
+        }
     }
 
     fun setWifiSharingEnabled(enabled: Boolean) {
@@ -249,14 +275,21 @@ class TetherViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setTargetHostIp(ip: String) {
-        viewModelScope.launch {
-            prefsRepo.setTargetHostIp(ip)
+        val cleaned = ip.trim()
+        _uiExtras.update { state ->
+            val override = if (cleaned == state.detectedGatewayIp) null else ip
+            state.copy(manualHostIpOverride = override)
         }
     }
 
     fun detectAndSetGatewayIp() {
         val gateway = NetworkUtils.detectHotspotGatewayIp(context)
-        setTargetHostIp(gateway)
+        _uiExtras.update {
+            it.copy(
+                detectedGatewayIp = gateway,
+                manualHostIpOverride = null,
+            )
+        }
     }
 
     fun selectBluetoothDevice(device: PairedDeviceInfo) {

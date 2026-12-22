@@ -32,7 +32,6 @@ class TetherPreferencesRepository(private val context: Context) {
         val INTERVAL_MILLIS = longPreferencesKey("interval_millis")
         val SMART_INTERVAL_ENABLED = booleanPreferencesKey("smart_interval_enabled")
         val SMART_SKIP_COUNT = intPreferencesKey("smart_skip_count")
-        val TARGET_HOST_IP = stringPreferencesKey("target_host_ip")
         val TARGET_BT_ADDRESS = stringPreferencesKey("target_bt_address")
         val TARGET_BT_NAME = stringPreferencesKey("target_bt_name")
         val SHOW_NMEA_MONITOR = booleanPreferencesKey("show_nmea_monitor")
@@ -64,7 +63,6 @@ class TetherPreferencesRepository(private val context: Context) {
                 smartIntervalEnabled = prefs[Keys.SMART_INTERVAL_ENABLED] ?: TetherConfig.DEFAULT_SMART_INTERVAL_ENABLED,
                 smartSkipCount = (prefs[Keys.SMART_SKIP_COUNT] ?: TetherConfig.DEFAULT_SMART_SKIP_COUNT)
                     .coerceIn(TetherConfig.MIN_SMART_SKIP_COUNT, TetherConfig.MAX_SMART_SKIP_COUNT),
-                targetHostIp = prefs[Keys.TARGET_HOST_IP] ?: TetherConfig.DEFAULT_HOST_IP,
                 targetBtAddress = prefs[Keys.TARGET_BT_ADDRESS] ?: "",
                 targetBtName = prefs[Keys.TARGET_BT_NAME] ?: "",
                 showNmeaMonitor = prefs[Keys.SHOW_NMEA_MONITOR] ?: false,
@@ -119,12 +117,6 @@ class TetherPreferencesRepository(private val context: Context) {
                 TetherConfig.MIN_SMART_SKIP_COUNT,
                 TetherConfig.MAX_SMART_SKIP_COUNT,
             )
-        }
-    }
-
-    suspend fun setTargetHostIp(ip: String) {
-        context.tetherDataStore.edit { prefs ->
-            prefs[Keys.TARGET_HOST_IP] = ip.trim()
         }
     }
 

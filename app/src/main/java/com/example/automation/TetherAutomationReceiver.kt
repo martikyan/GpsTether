@@ -72,9 +72,7 @@ object TetherAutomationContract {
         if (portExtra != null && portExtra in 1024..65535) {
             prefs.setTcpPort(portExtra)
         }
-        if (!hostExtra.isNullOrBlank()) {
-            prefs.setTargetHostIp(hostExtra)
-        }
+        val hostOverride = hostExtra?.trim()?.takeIf { it.isNotBlank() }
 
         val resolvedAction = if (action == Intent.ACTION_VIEW && dataUri?.scheme == "gpstether") {
             when (dataUri.host?.lowercase()) {
@@ -104,7 +102,7 @@ object TetherAutomationContract {
             ACTION_START_RECEIVING -> {
                 val transport = parseTransport(transportRaw, fallbackTransport)
                 prefs.saveLastSession(TetherMode.RECEIVING, transport)
-                startServiceSafely(context, TetherMode.RECEIVING, transport, allowTrampolineFallback)
+                startServiceSafely(context, TetherMode.RECEIVING, transport, allowTrampolineFallback, hostOverride)
             }
             ACTION_STOP_SHARING, ACTION_STOP_RECEIVING -> {
                 TetherForegroundService.stop(context.applicationContext)
@@ -130,9 +128,10 @@ object TetherAutomationContract {
         mode: TetherMode,
         transport: TransportType,
         allowTrampolineFallback: Boolean,
+        hostOverride: String? = null,
     ) {
         val result = runCatching {
-            TetherForegroundService.start(context.applicationContext, mode, transport)
+            TetherForegroundService.start(context.applicationContext, mode, transport, hostOverride)
         }
         if (result.isFailure && allowTrampolineFallback) {
             // Fallback via foreground trampoline activity if Android 14+ blocks background FGS start
@@ -140,6 +139,9 @@ object TetherAutomationContract {
             val activityIntent = Intent(context.applicationContext, AutomationActivity::class.java).apply {
                 action = trampolineAction
                 putExtra(EXTRA_TRANSPORT, transport.name.lowercase())
+                if (!hostOverride.isNullOrBlank()) {
+                    putExtra(EXTRA_HOST, hostOverride)
+                }
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             }
             runCatching { context.applicationContext.startActivity(activityIntent) }

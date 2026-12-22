@@ -282,10 +282,10 @@ class NmeaBluetoothServer(
 }
 
 class NmeaTcpClient(
-    private val host: String,
+    private val hostProvider: () -> String,
     private val port: Int,
     private val scope: CoroutineScope,
-    private val onConnecting: () -> Unit,
+    private val onConnecting: (String) -> Unit,
     private val onConnected: (String) -> Unit,
     private val onReconnecting: (String) -> Unit,
     private val onLineReceived: (String) -> Unit,
@@ -297,15 +297,16 @@ class NmeaTcpClient(
     private var currentSocket: Socket? = null
 
     override fun start() {
-        if (host.isBlank()) {
-            onFatalError("Host IP address cannot be empty")
-            return
-        }
         job = scope.launch(Dispatchers.IO) {
             var attempt = 0
             while (isActive) {
+                val host = hostProvider().trim()
+                if (host.isBlank()) {
+                    onFatalError("Unable to determine host gateway IP address")
+                    break
+                }
                 try {
-                    if (attempt == 0) onConnecting() else onReconnecting("Retrying $host:$port…")
+                    if (attempt == 0) onConnecting("$host:$port") else onReconnecting("Retrying $host:$port…")
                     val socket = Socket()
                     currentSocket = socket
                     socket.connect(InetSocketAddress(host, port), 5000)
